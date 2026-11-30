@@ -1,10 +1,9 @@
 import { defineStore } from 'pinia'
 import { useRecordStore } from '@/stores/createRecordStore'
-import type { Temperature } from '@/types'
 
 /** 体温记录 store */
 export const useTemperatureStore = defineStore('temperature', () => {
-  const { records: temperatures, loading, add, update, remove } = useRecordStore<Temperature>({
+  const { records: temperatures, loading, add, update, remove } = useRecordStore({
     tableName: 'temperatures',
     timeField: 'time',
   })

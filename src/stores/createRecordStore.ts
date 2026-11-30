@@ -1,29 +1,19 @@
 import { storeToRefs } from 'pinia'
-import { db, type BabySitterDB } from '@/db'
+import type { Table, UpdateSpec } from 'dexie'
+import { db } from '@/db'
+import type { RecordTableName, TableRowMap } from '@/db/tables'
 import i18n from '@/i18n'
 import { useLiveQuery } from '@/composables/useLiveQuery'
 import { useBabyStore } from '@/stores/baby'
-import type { BaseRecord } from '@/types'
 
 const t = i18n.global.t
-
-/** 记录表的最小结构类型（避开 Dexie 泛型主键约束） */
-interface RecordTable<T> {
-  add(item: T): Promise<number>
-  get(id: number): Promise<T | undefined>
-  update(id: number, patch: Partial<Record<string, unknown>>): Promise<number>
-  delete(id: number): Promise<void>
-  where(index: string): {
-    between(low: unknown[], high: unknown[]): { toArray(): Promise<T[]> }
-  }
-}
 
 /** 新增入参：记录类型去掉 id/babyId/createdAt/updatedAt（duration 由工厂派生） */
 export type RecordAddInput<T> = Omit<T, 'id' | 'babyId' | 'createdAt' | 'updatedAt' | 'duration'>
 
-export interface RecordStoreOptions<T extends BaseRecord> {
-  /** Dexie 表名 */
-  tableName: keyof BabySitterDB
+export interface RecordStoreOptions<K extends RecordTableName> {
+  /** Dexie 表名（同时决定行类型） */
+  tableName: K
   /** 复合索引 [babyId+timeField] 的时间字段名 */
   timeField: 'startTime' | 'time' | 'date'
   /** 新增失败的 i18n key，默认 errors.addRecordFail */
@@ -31,9 +21,9 @@ export interface RecordStoreOptions<T extends BaseRecord> {
   /** 是否从 startTime/endTime 派生 duration（喂养/吸奶/睡眠） */
   withDuration?: boolean
   /** 落库前校验（抛错即失败，如睡眠结束时间校验） */
-  validate?: (input: RecordAddInput<T>) => void
+  validate?: (input: RecordAddInput<TableRowMap[K]>) => void
   /** 落库前归一化（如成长/疫苗的 date 归一到当天 0 点） */
-  normalize?: (input: RecordAddInput<T>) => RecordAddInput<T>
+  normalize?: (input: RecordAddInput<TableRowMap[K]>) => RecordAddInput<TableRowMap[K]>
 }
 
 function calcDuration(startTime?: number, endTime?: number): number | undefined {
@@ -44,10 +34,14 @@ function calcDuration(startTime?: number, endTime?: number): number | undefined 
  * 按宝宝维度的记录 CRUD Store 工厂：
  * 封装 liveQuery 查询、activeBabyId 校验、createdAt/updatedAt 时间戳、
  * update/remove，以及可选的 duration 派生与归一化。
+ *
+ * 行类型由 `tableName` 推导（`TableRowMap`），表对象直接用 Dexie 的 `EntityTable`，
+ * 不再维护手写的最小表结构接口。
  */
-export function useRecordStore<T extends BaseRecord>(opts: RecordStoreOptions<T>) {
+export function useRecordStore<K extends RecordTableName>(opts: RecordStoreOptions<K>) {
+  type T = TableRowMap[K]
   const { activeBabyId } = storeToRefs(useBabyStore())
-  const table = db[opts.tableName] as unknown as RecordTable<T>
+  const table = db[opts.tableName] as unknown as Table<T, number>
 
   const { data: records, loading, error } = useLiveQuery(
     () => {
@@ -92,7 +86,7 @@ export function useRecordStore<T extends BaseRecord>(opts: RecordStoreOptions<T>
         ;(next as { duration?: number }).duration = calcDuration(startTime, endTime)
       }
     }
-    await table.update(id, next as Partial<Record<string, unknown>>)
+    await table.update(id, next as UpdateSpec<T>)
   }
 
   async function remove(id: number) {
