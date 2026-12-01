@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onUnmounted } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '@/components/common/PageHeader.vue'
 import CountUp from '@/components/common/CountUp.vue'
@@ -36,6 +36,7 @@ import {
 } from '@/services/chartOptions'
 import { formatDuration, formatPercentChange, formatAmount, startOfDay, formatDate } from '@/utils/format'
 import { useChartTheme } from '@/composables/useChartTheme'
+import { useNow } from '@/composables/useNow'
 import { buildRangeInsight, type InsightItem } from '@/services/insights'
 import {
   buildCareInsights,
@@ -77,9 +78,7 @@ const chartTheme = computed<ChartThemeColors>(() => ({
   splitLineColor: splitLineColor.value,
 }))
 
-const now = ref(Date.now())
-const nowTimer = window.setInterval(() => (now.value = Date.now()), 60_000)
-onUnmounted(() => window.clearInterval(nowTimer))
+const now = useNow()
 
 // 时间范围选择（默认近 7 天：单看今天样本太少，趋势/对比更需要一段区间）
 const rangeKey = ref('7d')

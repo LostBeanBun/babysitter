@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onUnmounted } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useFormErrors } from '@/composables/useFormErrors'
 import { useFormSubmit } from '@/composables/useFormSubmit'
@@ -17,6 +17,7 @@ import { toDateTimeLocal, fromDateTimeLocal } from '@/utils/format'
 import { FEED_TYPE_LABELS, KIND_META } from '@/constants'
 import { useRecordModal } from '@/composables/useRecordModal'
 import { useActiveTimer } from '@/composables/useActiveTimer'
+import { useNow } from '@/composables/useNow'
 import { KIND_COLORS } from '@/services/timeline'
 import type { TimelineEntry } from '@/services/timeline'
 import type { FeedType, RecordKind, Vaccination } from '@/types'
@@ -30,9 +31,7 @@ const vaccinationStore = useVaccinationStore()
 
 const { t } = useI18n()
 
-const now = ref(Date.now())
-const nowTimer = window.setInterval(() => (now.value = Date.now()), 60_000)
-onUnmounted(() => window.clearInterval(nowTimer))
+const now = useNow()
 // 无宝宝时显示引导
 const hasBaby = computed(() => babyStore.babies.length > 0)
 
