@@ -6,23 +6,22 @@ import { countAllRecords, clearAllData } from '@/db'
 import { exportBabyCsvs, exportAllBabiesCsv, importAllCsv } from '@/services/export'
 import { exportJsonBackup, importJsonBackup, getLastBackupAt, isBackupRemindEnabled, setBackupRemindEnabled } from '@/services/backup'
 import { formatDate } from '@/utils/format'
-import { BABY_AVATARS, MS_PER_DAY, MS_PER_HOUR } from '@/constants'
+import { copyText } from '@/utils/clipboard'
+import { MS_PER_DAY, MS_PER_HOUR } from '@/constants'
 import { APP_VERSION } from '@/constants/version'
 import { ageInMonths } from '@/utils/age'
 import { recommendedIntervalMs } from '@/utils/feedingGuide'
 import { loadReminders, saveReminders, clampIntervalHours, type ReminderConfig, type ReminderType } from '@/utils/reminderScheduler'
 import PageHeader from '@/components/common/PageHeader.vue'
-import BaseModal from '@/components/common/BaseModal.vue'
 import ReminderParam from '@/components/settings/ReminderParam.vue'
-import { useFormErrors } from '@/composables/useFormErrors'
-import { useFormSubmit } from '@/composables/useFormSubmit'
+import BabyEditModal from '@/components/settings/BabyEditModal.vue'
+import ConfirmModal from '@/components/settings/ConfirmModal.vue'
 import { showToast } from '@/composables/useToast'
 import { getNotifyStatus, requestNotifyPermission, type NotifyStatus } from '@/services/notification'
-import type { Baby, BabyGender } from '@/types'
+import type { Baby } from '@/types'
 
 const babyStore = useBabyStore()
 const { t } = useI18n()
-const err = useFormErrors()
 
 /** 记录计数清零值（清空数据后复位） */
 const EMPTY_COUNTS = {
@@ -39,11 +38,7 @@ const EMPTY_COUNTS = {
 }
 
 const recordCounts = ref({ ...EMPTY_COUNTS })
-const babyModal = ref<{ mode: 'add' | 'edit'; id?: number } | null>(null)
-const babyName = ref('')
-const babyGender = ref<BabyGender | ''>('')
-const babyBirthDate = ref('')
-const babyAvatar = ref('')
+const babyModal = ref<{ mode: 'add' | 'edit'; baby?: Baby } | null>(null)
 const deleteBabyConfirm = ref<Baby | null>(null)
 const exportSuccess = ref(false)
 const importBusy = ref(false)
@@ -87,24 +82,8 @@ async function handleShare() {
     }
   }
   // 降级：复制推荐语 + 链接到剪贴板
-  try {
-    await navigator.clipboard.writeText(text)
-    shareFeedback.value = t('common.copied')
-  } catch {
-    try {
-      const ta = document.createElement('textarea')
-      ta.value = text
-      ta.style.position = 'fixed'
-      ta.style.opacity = '0'
-      document.body.appendChild(ta)
-      ta.select()
-      document.execCommand('copy')
-      document.body.removeChild(ta)
-      shareFeedback.value = t('common.copied')
-    } catch {
-      shareFeedback.value = `${t('settings.shareFallback')} ${url}`
-    }
-  }
+  const copied = await copyText(text)
+  shareFeedback.value = copied ? t('common.copied') : `${t('settings.shareFallback')} ${url}`
   window.setTimeout(() => (shareFeedback.value = null), 3000)
 }
 
@@ -220,60 +199,12 @@ onUnmounted(() => {
 })
 
 function openAddBaby() {
-  err.clearAll()
-  babyName.value = ''
-  babyGender.value = ''
-  babyBirthDate.value = ''
-  babyAvatar.value = ''
   babyModal.value = { mode: 'add' }
 }
 
 function openEditBaby(b: Baby) {
-  err.clearAll()
-  babyName.value = b.name
-  babyGender.value = b.gender ?? ''
-  babyBirthDate.value = b.birthDate ?? ''
-  babyAvatar.value = b.avatar ?? ''
-  babyModal.value = { mode: 'edit', id: b.id }
+  babyModal.value = { mode: 'edit', baby: b }
 }
-
-async function saveBaby() {
-  err.clearAll()
-  const name = babyName.value.trim()
-  // 宝宝名称/出生日期必填，新增时性别必填（出生日期用于月龄换算与生长曲线参考线）
-  if (!name) {
-    err.set('name', t('settings.needName'))
-    return
-  }
-  if (!babyBirthDate.value) {
-    err.set('birthDate', t('settings.needBirthDate'))
-    return
-  }
-  if (babyModal.value?.mode === 'add' && !babyGender.value) {
-    err.set('gender', t('settings.needGender'))
-    return
-  }
-  if (babyModal.value?.mode === 'edit' && babyModal.value.id != null) {
-    await babyStore.updateBaby(babyModal.value.id, {
-      name,
-      gender: babyGender.value || undefined,
-      birthDate: babyBirthDate.value,
-      avatar: babyAvatar.value || undefined,
-    })
-  } else {
-    await babyStore.addBaby(
-      name,
-      babyGender.value || undefined,
-      babyBirthDate.value,
-      undefined,
-      undefined,
-      babyAvatar.value || undefined,
-    )
-  }
-  babyModal.value = null
-}
-
-const { onSubmit: onBabySubmit } = useFormSubmit(saveBaby)
 
 async function confirmDeleteBaby() {
   const id = deleteBabyConfirm.value?.id
@@ -671,122 +602,44 @@ async function confirmClearAll() {
     </div>
 
     <!-- 宝宝编辑弹窗 -->
-    <BaseModal
+    <BabyEditModal
       :show="babyModal !== null"
-      :title="babyModal?.mode === 'edit' ? t('settings.editBaby') : t('settings.addBaby')"
+      :mode="babyModal?.mode ?? 'add'"
+      :baby="babyModal?.baby ?? null"
       @close="babyModal = null"
-    >
-      <form ref="root" @submit.prevent="onBabySubmit">
-      <div class="form-field" :class="{ 'has-error': err.has('name') }">
-        <label class="form-label">{{ t('settings.babyName') }} *</label>
-        <input
-          v-model="babyName"
-          type="text"
-          :placeholder="t('settings.babyNamePh')"
-          class="form-input"
-          @input="err.clear('name')"
-        />
-        <p v-if="err.get('name')" class="field-error">{{ err.get('name') }}</p>
-      </div>
-      <div class="form-field" :class="{ 'has-error': err.has('gender') }">
-        <label class="form-label">{{ t('settings.genderLabel') }} {{ babyModal?.mode === 'add' ? '*' : '' }}</label>
-        <div class="gender-picker" role="radiogroup">
-          <button
-            type="button"
-            class="gender-option"
-            :class="{ selected: babyGender === 'boy' }"
-            :aria-checked="babyGender === 'boy'"
-            role="radio"
-            @click="babyGender = 'boy'; err.clear('gender')"
-          >
-            <span class="gender-emoji">👦</span>{{ t('settings.genderBoy') }}
-          </button>
-          <button
-            type="button"
-            class="gender-option"
-            :class="{ selected: babyGender === 'girl' }"
-            :aria-checked="babyGender === 'girl'"
-            role="radio"
-            @click="babyGender = 'girl'; err.clear('gender')"
-          >
-            <span class="gender-emoji">👧</span>{{ t('settings.genderGirl') }}
-          </button>
-        </div>
-        <p v-if="err.get('gender')" class="field-error">{{ err.get('gender') }}</p>
-      </div>
-      <div class="form-field" :class="{ 'has-error': err.has('birthDate') }">
-        <label class="form-label">{{ t('settings.birthDate') }} *</label>
-        <input
-          v-model="babyBirthDate"
-          type="date"
-          :placeholder="t('common.selectDate')"
-          class="form-input"
-          @input="err.clear('birthDate')"
-        />
-        <p v-if="err.get('birthDate')" class="field-error">{{ err.get('birthDate') }}</p>
-      </div>
-      <div class="form-field">
-        <label class="form-label">{{ t('settings.avatarLabel') }}</label>
-        <div class="avatar-picker">
-          <button
-            v-for="a in BABY_AVATARS"
-            :key="a"
-            type="button"
-            class="avatar-option"
-            :class="{ selected: babyAvatar === a }"
-            @click="babyAvatar = a"
-          >
-            {{ a }}
-          </button>
-        </div>
-      </div>
-      <div class="form-actions">
-        <button type="button" class="btn btn-outline" @click="babyModal = null">{{ t('common.cancel') }}</button>
-        <button type="submit" class="btn btn-primary">
-          {{ t('settings.saveBaby') }}
-        </button>
-      </div>
-      </form>
-    </BaseModal>
+    />
 
     <!-- 删除宝宝确认 -->
-    <BaseModal
+    <ConfirmModal
       :show="deleteBabyConfirm !== null"
       :title="t('settings.deleteBabyTitle')"
+      :text="t('settings.deleteBabyText', { name: deleteBabyConfirm?.name ?? '' })"
+      :confirm-label="t('log.confirmDelete')"
       @close="deleteBabyConfirm = null"
-    >
-      <p class="confirm-text">{{ t('settings.deleteBabyText', { name: deleteBabyConfirm?.name ?? '' }) }}</p>
-      <div class="form-actions">
-        <button class="btn btn-outline" @click="deleteBabyConfirm = null">{{ t('common.cancel') }}</button>
-        <button class="btn btn-danger-soft" @click="confirmDeleteBaby">{{ t('log.confirmDelete') }}</button>
-      </div>
-    </BaseModal>
+      @confirm="confirmDeleteBaby"
+    />
 
     <!-- 从 JSON 备份恢复确认 -->
-    <BaseModal
+    <ConfirmModal
       :show="jsonImportPending !== null"
       :title="t('settings.restoreConfirmTitle')"
+      :text="t('settings.restoreConfirmText')"
+      :confirm-label="t('settings.confirmRestore')"
+      :busy="jsonBusy"
       @close="jsonImportPending = null"
-    >
-      <p class="confirm-text">{{ t('settings.restoreConfirmText') }}</p>
-      <div class="form-actions">
-        <button class="btn btn-outline" @click="jsonImportPending = null">{{ t('common.cancel') }}</button>
-        <button class="btn btn-danger-soft" :disabled="jsonBusy" @click="confirmJsonImport">
-          {{ t('settings.confirmRestore') }}
-        </button>
-      </div>
-    </BaseModal>
+      @confirm="confirmJsonImport"
+    />
 
     <!-- 清空数据确认 -->
-    <BaseModal :show="clearAllConfirm" :title="t('settings.clearConfirmTitle')" @close="clearAllConfirm = false">
-      <p class="confirm-text">{{ t('settings.clearConfirmText') }}</p>
-      <div class="form-actions">
-        <button class="btn btn-outline" @click="clearAllConfirm = false">{{ t('common.cancel') }}</button>
-        <button class="btn btn-danger-soft" :disabled="clearBusy" @click="confirmClearAll">
-          {{ t('settings.confirmClear') }}
-        </button>
-      </div>
-    </BaseModal>
+    <ConfirmModal
+      :show="clearAllConfirm"
+      :title="t('settings.clearConfirmTitle')"
+      :text="t('settings.clearConfirmText')"
+      :confirm-label="t('settings.confirmClear')"
+      :busy="clearBusy"
+      @close="clearAllConfirm = false"
+      @confirm="confirmClearAll"
+    />
   </div>
 </template>
 
@@ -1123,97 +976,12 @@ async function confirmClearAll() {
   transform: scale(var(--tap-scale));
 }
 
-.confirm-text {
-  font-size: var(--fs-14);
-  color: var(--text);
-  line-height: 1.7;
-  margin-bottom: 18px;
-}
-
-.avatar-picker {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 6px;
-}
-
-.gender-picker {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
-
-.gender-option {
-  min-height: 44px;
-  padding: 6px var(--space-2);
-  border-radius: var(--radius);
-  border: 1px solid var(--glass-border);
-  background: var(--surface-translucent);
-  backdrop-filter: var(--glass-blur-light);
-  -webkit-backdrop-filter: var(--glass-blur-light);
-  font-size: var(--fs-14);
-  font-weight: 600;
-  color: var(--text-secondary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: background-color var(--dur-slow) var(--spring), border-color var(--dur-slow) var(--spring), color var(--dur-slow) var(--spring),
-    box-shadow var(--dur-slow) var(--spring), transform var(--dur-slow) var(--spring), opacity var(--dur-slow) var(--spring);
-}
-
-.gender-option.selected {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary-dark);
-  transform: scale(1.02);
-}
-
-.gender-emoji {
-  font-size: var(--fs-16);
-}
-
 /* PC/平板：设置页为表单型页面，限宽居中避免内容被拉得过宽 */
-  /* 平板竖屏（700–899）与 PC：内容列居中收窄 */
-  @media (min-width: 700px) {
-    .settings-page {
-      max-width: 720px;
-      margin: 0 auto;
-    }
-
-    .avatar-picker {
-      max-width: 480px;
-      margin: 0 auto;
-    }
+/* 平板竖屏（700–899）与 PC：内容列居中收窄 */
+@media (min-width: 700px) {
+  .settings-page {
+    max-width: 720px;
+    margin: 0 auto;
   }
-
-.avatar-option {
-  min-height: 44px;
-  padding: var(--space-1);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--glass-border);
-  background: var(--surface-translucent);
-  backdrop-filter: var(--glass-blur-light);
-  -webkit-backdrop-filter: var(--glass-blur-light);
-  font-size: var(--fs-lg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color var(--dur-slow) var(--spring), border-color var(--dur-slow) var(--spring), color var(--dur-slow) var(--spring),
-    box-shadow var(--dur-slow) var(--spring), transform var(--dur-slow) var(--spring), opacity var(--dur-slow) var(--spring);
-}
-
-.avatar-option.selected {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  transform: scale(1.06);
-}
-
-.form-actions {
-  display: flex;
-  gap: 10px;
-}
-
-.form-actions .btn {
-  flex: 1;
 }
 </style>
