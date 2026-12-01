@@ -6,15 +6,15 @@ import { countAllRecords, clearAllData } from '@/db'
 import { exportBabyCsvs, exportAllBabiesCsv, importAllCsv } from '@/services/export'
 import { exportJsonBackup, importJsonBackup, getLastBackupAt, isBackupRemindEnabled, setBackupRemindEnabled } from '@/services/backup'
 import { formatDate } from '@/utils/format'
-import { copyText } from '@/utils/clipboard'
 import { MS_PER_DAY, MS_PER_HOUR } from '@/constants'
-import { APP_VERSION } from '@/constants/version'
 import { ageInMonths } from '@/utils/age'
 import { recommendedIntervalMs } from '@/utils/feedingGuide'
 import { loadReminders, saveReminders, clampIntervalHours, type ReminderConfig, type ReminderType } from '@/utils/reminderScheduler'
 import PageHeader from '@/components/common/PageHeader.vue'
 import ReminderParam from '@/components/settings/ReminderParam.vue'
 import BabyEditModal from '@/components/settings/BabyEditModal.vue'
+import ShareCard from '@/components/settings/ShareCard.vue'
+import AboutCard from '@/components/settings/AboutCard.vue'
 import ConfirmModal from '@/components/settings/ConfirmModal.vue'
 import { showToast } from '@/composables/useToast'
 import { getNotifyStatus, requestNotifyPermission, type NotifyStatus } from '@/services/notification'
@@ -57,34 +57,6 @@ const backupRemindEnabled = ref(isBackupRemindEnabled())
 function toggleBackupRemind() {
   backupRemindEnabled.value = !backupRemindEnabled.value
   setBackupRemindEnabled(backupRemindEnabled.value)
-}
-
-// —— 分享给朋友 ——
-const shareFeedback = ref<string | null>(null)
-
-/** 当前部署地址（分享链接） */
-const shareUrl = computed(() => {
-  const { origin, pathname } = window.location
-  return `${origin}${pathname}`
-})
-
-async function handleShare() {
-  shareFeedback.value = null
-  const url = shareUrl.value
-  const text = `${t('settings.shareText')} ${url}`
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: t('settings.shareTitle'), text, url })
-      return
-    } catch (e) {
-      // 用户主动取消分享（AbortError）时静默退出，不降级复制
-      if ((e as Error)?.name === 'AbortError') return
-    }
-  }
-  // 降级：复制推荐语 + 链接到剪贴板
-  const copied = await copyText(text)
-  shareFeedback.value = copied ? t('common.copied') : `${t('settings.shareFallback')} ${url}`
-  window.setTimeout(() => (shareFeedback.value = null), 3000)
 }
 
 const activeBaby = computed(() => babyStore.babies.find((b) => b.id === babyStore.activeBabyId))
@@ -513,11 +485,7 @@ async function confirmClearAll() {
 
     <!-- 分享给朋友 -->
     <p class="section-title">{{ t('settings.shareSection') }}</p>
-    <div class="card">
-      <p class="data-tip">{{ t('settings.shareTip') }}</p>
-      <button class="btn btn-primary btn-block" @click="handleShare">{{ t('settings.shareBtn') }}</button>
-      <p v-if="shareFeedback" class="export-ok">{{ shareFeedback }}</p>
-    </div>
+    <ShareCard />
 
     <!-- 数据管理 -->
     <p class="section-title">{{ t('settings.dataManage') }}</p>
@@ -579,27 +547,7 @@ async function confirmClearAll() {
 
     <!-- 关于 -->
     <p class="section-title">{{ t('settings.about') }}</p>
-    <div class="card">
-      <p class="about-text">{{ t('settings.aboutText1') }}</p>
-      <p class="about-text">{{ t('settings.aboutText2') }}</p>
-      <p class="about-text">{{ t('settings.aboutText3') }}</p>
-      <p class="about-text muted">{{ t('settings.aboutMuted', { version: APP_VERSION }) }}</p>
-      <a
-        class="about-github"
-        href="https://github.com/LostBeanBun/babysitter"
-        target="_blank"
-        rel="noopener noreferrer"
-        :title="t('settings.github')"
-        :aria-label="t('settings.github')"
-      >
-        <svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true">
-          <path
-            d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z"
-          />
-        </svg>
-        <span>{{ t('settings.github') }}</span>
-      </a>
-    </div>
+    <AboutCard />
 
     <!-- 宝宝编辑弹窗 -->
     <BabyEditModal
@@ -942,38 +890,6 @@ async function confirmClearAll() {
   color: var(--accent-green);
   text-align: center;
   margin-top: var(--space-2);
-}
-
-.about-text {
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-  line-height: 1.8;
-}
-
-.about-text.muted {
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-}
-
-.about-github {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 10px;
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-  text-decoration: none;
-  transition:
-    color var(--dur-base) var(--ease-out),
-    transform var(--dur-slow) var(--spring);
-}
-
-.about-github:hover {
-  color: var(--primary);
-}
-
-.about-github:active {
-  transform: scale(var(--tap-scale));
 }
 
 /* PC/平板：设置页为表单型页面，限宽居中避免内容被拉得过宽 */
