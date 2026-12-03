@@ -19,6 +19,7 @@ import { getNotifyStatus, requestNotifyPermission, type NotifyStatus } from '@/s
 import { showToast } from '@/composables/useToast'
 import ReminderParam from '@/components/settings/ReminderParam.vue'
 import ReminderToggle from '@/components/settings/ReminderToggle.vue'
+import NotifyStatusRow from '@/components/settings/NotifyStatusRow.vue'
 import type { Baby } from '@/types'
 
 const props = defineProps<{ activeBaby: Baby | null }>()
@@ -41,35 +42,6 @@ const notifyStatus = ref<NotifyStatus>('unsupported')
 function refreshNotifyStatus() {
   notifyStatus.value = getNotifyStatus()
 }
-
-const notifyStatusText = computed(() => {
-  switch (notifyStatus.value) {
-    case 'granted':
-      return t('settings.notifyGranted')
-    case 'default':
-      return t('settings.notifyDefault')
-    case 'denied':
-      return t('settings.notifyDenied')
-    case 'ios-install':
-      return t('settings.notifyIosInstall')
-    default:
-      return t('settings.notifyUnsupported')
-  }
-})
-
-const notifyStatusTone = computed(() => {
-  switch (notifyStatus.value) {
-    case 'granted':
-      return 'ok'
-    case 'denied':
-      return 'danger'
-    case 'default':
-    case 'ios-install':
-      return 'warn'
-    default:
-      return 'muted'
-  }
-})
 
 async function toggleReminder(type: ReminderType) {
   reminders.value[type].enabled = !reminders.value[type].enabled
@@ -144,10 +116,7 @@ onUnmounted(() => {
           : t('settings.reminderScopeNoBaby')
       }}
     </p>
-    <div class="notify-status" :class="`notify-status--${notifyStatusTone}`">
-      <span class="notify-dot" aria-hidden="true"></span>
-      <span class="notify-text">{{ notifyStatusText }}</span>
-    </div>
+    <NotifyStatusRow :status="notifyStatus" />
     <div v-for="r in reminderRows" :key="r.type" class="reminder-block">
       <ReminderToggle
         :title="r.title"
@@ -263,51 +232,6 @@ onUnmounted(() => {
 .reminder-scope {
   margin-top: calc(-1 * var(--space-1));
   color: var(--text-secondary);
-}
-
-.notify-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: var(--space-1) 0 var(--space-3);
-  padding: var(--space-1) 10px;
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  background: var(--surface-2);
-  color: var(--text-muted);
-}
-
-.notify-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-  flex-shrink: 0;
-}
-
-.notify-text {
-  line-height: 1.5;
-}
-
-.notify-status--ok {
-  color: var(--accent-green);
-  background: var(--accent-green-soft);
-}
-
-.notify-status--warn {
-  color: var(--accent-orange);
-  background: var(--accent-orange-soft);
-}
-
-.notify-status--danger {
-  color: var(--danger);
-  background: var(--danger-soft);
-}
-
-.notify-status--muted {
-  color: var(--text-muted);
-  background: var(--surface-2);
 }
 
 .reminder-block {
