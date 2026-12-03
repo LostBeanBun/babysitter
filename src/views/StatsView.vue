@@ -3,10 +3,9 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '@/components/common/PageHeader.vue'
 import CountUp from '@/components/common/CountUp.vue'
-import ChartCard from '@/components/charts/ChartCard.vue'
-import GrowthCurveCharts from '@/components/charts/GrowthCurveCharts.vue'
 import CompareCard from '@/components/stats/CompareCard.vue'
 import SummaryCard from '@/components/stats/SummaryCard.vue'
+import TrendCard from '@/components/stats/TrendCard.vue'
 import { useBabyStore } from '@/stores/baby'
 import { useFeedingStore } from '@/stores/feeding'
 import { useDiaperStore } from '@/stores/diaper'
@@ -28,16 +27,7 @@ import {
   type RecordDatasets,
 } from '@/services/stats'
 import { MS_PER_DAY } from '@/constants'
-import {
-  milkTrendOption,
-  sleepTrendOption,
-  diaperTrendOption,
-  pumpTrendOption,
-  temperatureTrendOption,
-  type ChartThemeColors,
-} from '@/services/chartOptions'
 import { formatDuration, formatPercentChange, formatAmount, startOfDay } from '@/utils/format'
-import { useChartTheme } from '@/composables/useChartTheme'
 import { useNow } from '@/composables/useNow'
 import {
   buildCareInsights,
@@ -58,14 +48,6 @@ const medicationStore = useMedicationStore()
 const temperatureStore = useTemperatureStore()
 
 const { t } = useI18n()
-
-// 图表配色跟随主题
-const { axisColor, axisLineColor, splitLineColor } = useChartTheme()
-const chartTheme = computed<ChartThemeColors>(() => ({
-  axisColor: axisColor.value,
-  axisLineColor: axisLineColor.value,
-  splitLineColor: splitLineColor.value,
-}))
 
 const now = useNow()
 
@@ -114,25 +96,6 @@ const previousAgg = computed(() =>
   aggregateRange(datasets.value, previousStart.value, rangeStart.value, now.value),
 )
 const comparisons = computed<ComparisonResult[]>(() => compareRanges(currentAgg.value, previousAgg.value))
-
-// 格式化轴标签
-const xLabels = computed(() => days.value.map((d) => d.date.slice(5).replace('-', '/')))
-const yFormatter = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v))
-
-// —— 趋势图配置（builder 已抽至 services/chartOptions，两端共用同一份） ——
-const trendArgs = () => ({
-  days: days.value,
-  xLabels: xLabels.value,
-  theme: chartTheme.value,
-  t,
-  yFormatter,
-})
-
-const milkOption = computed(() => milkTrendOption(trendArgs()))
-const sleepOption = computed(() => sleepTrendOption(trendArgs()))
-const diaperOption = computed(() => diaperTrendOption(trendArgs()))
-const pumpOption = computed(() => pumpTrendOption(trendArgs()))
-const temperatureOption = computed(() => temperatureTrendOption(trendArgs()))
 
 function formatDailyMetricValue(key: string, value: number): string {
   if (key === 'sleepMs') return formatDuration(value)
@@ -360,38 +323,15 @@ function handlePrint() {
     />
 
     <!-- 趋势：趋势图 + 成长曲线 -->
-    <template v-else-if="activeView === 'trend'">
-      <div class="trend-grid">
-        <ChartCard
-          :title="t('stats.charts.milkTitle')"
-          :subtitle="`${rangeLabel} · ${t('stats.charts.milkSub')}`"
-          :option="milkOption"
-        />
-        <ChartCard :title="t('stats.charts.sleepTitle')" :subtitle="rangeLabel" :option="sleepOption" />
-        <ChartCard
-          :title="t('stats.charts.diaperTitle')"
-          :subtitle="`${rangeLabel} · ${t('stats.charts.diaperSub')}`"
-          :option="diaperOption"
-        />
-        <ChartCard :title="t('stats.charts.pumpTitle')" :subtitle="rangeLabel" :option="pumpOption" />
-        <ChartCard
-          :title="t('stats.charts.temperatureTitle')"
-          :subtitle="`${rangeLabel} · ${t('stats.charts.temperatureSub')}`"
-          :option="temperatureOption"
-        />
-      </div>
-
-      <!-- 成长曲线 -->
-      <p class="section-title">{{ t('stats.growthSection') }}</p>
-      <GrowthCurveCharts
-        :baby-name="activeBaby?.name ?? ''"
-        :gender="activeBaby?.gender"
-        :birth-date="activeBaby?.birthDate"
-        :records="growthStore.growths"
-      />
-
-      <p class="note-text">{{ t('stats.noteText') }}</p>
-    </template>
+    <TrendCard
+      v-else-if="activeView === 'trend'"
+      :days="days"
+      :range-label="rangeLabel"
+      :baby-name="activeBaby?.name ?? ''"
+      :gender="activeBaby?.gender"
+      :birth-date="activeBaby?.birthDate"
+      :records="growthStore.growths"
+    />
 
     <!-- 对比：与上一周期对比 -->
     <CompareCard v-else-if="activeView === 'compare'" :comparisons="comparisons" :range-label="rangeLabel" />
