@@ -15,13 +15,13 @@ import { useMilestoneStore } from '@/stores/milestone'
 import PageHeader from '@/components/common/PageHeader.vue'
 import TimelineList from '@/components/timeline/TimelineList.vue'
 import LogFilterBar from '@/components/log/LogFilterBar.vue'
-import BaseModal from '@/components/common/BaseModal.vue'
+import RecordDeleteModal from '@/components/log/RecordDeleteModal.vue'
 import RecordFormModal from '@/components/common/RecordFormModal.vue'
 import { buildTimelineEntries } from '@/services/timeline'
 import { useRecordModal } from '@/composables/useRecordModal'
 import { useDeleteUndo } from '@/composables/useDeleteUndo'
 import { KIND_META, RECORD_KINDS } from '@/constants'
-import { formatTime, startOfDay } from '@/utils/format'
+import { startOfDay } from '@/utils/format'
 import type { RecordKind } from '@/types'
 import type { TimelineEntry } from '@/services/timeline'
 
@@ -213,21 +213,11 @@ const currentFilterLabel = computed(() =>
       @start-record="onStartRecord"
     />
 
-    <BaseModal :show="confirmDelete !== null" :title="t('common.deleteRecord')" @close="confirmDelete = null">
-      <p class="confirm-text">{{ t('log.deleteSimple') }}</p>
-      <div v-if="confirmDelete" class="confirm-record">
-        <span class="confirm-record-icon" :style="{ background: confirmDelete.color + '22' }">{{ confirmDelete.icon }}</span>
-        <div class="confirm-record-body">
-          <p class="confirm-record-title">{{ confirmDelete.title }}</p>
-          <p class="confirm-record-detail">{{ confirmDelete.detail }}</p>
-          <p class="confirm-record-time">{{ confirmDelete.timeLabel ?? formatTime(confirmDelete.time) }}</p>
-        </div>
-      </div>
-      <div class="confirm-actions">
-        <button class="btn btn-outline" @click="confirmDelete = null">{{ t('common.cancel') }}</button>
-        <button class="btn btn-danger-soft" @click="confirmDeleteAction">{{ t('log.confirmDelete') }}</button>
-      </div>
-    </BaseModal>
+    <RecordDeleteModal
+      :entry="confirmDelete"
+      @close="confirmDelete = null"
+      @confirm="confirmDeleteAction"
+    />
 
   </div>
 </template>
@@ -291,69 +281,4 @@ const currentFilterLabel = computed(() =>
   }
 }
 
-.confirm-text {
-  font-size: var(--fs-14);
-  color: var(--text);
-  line-height: 1.6;
-  margin-bottom: 18px;
-}
-
-.confirm-record {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: var(--space-3) 14px;
-  border-radius: var(--radius);
-  background: var(--surface-2);
-  border: 1px solid var(--glass-border);
-  backdrop-filter: var(--glass-blur-light);
-  -webkit-backdrop-filter: var(--glass-blur-light);
-  margin-bottom: 18px;
-}
-
-.confirm-record-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--fs-18);
-  flex-shrink: 0;
-}
-
-.confirm-record-body {
-  min-width: 0;
-  flex: 1;
-}
-
-.confirm-record-title {
-  font-size: var(--fs-14);
-  font-weight: 600;
-  color: var(--text);
-}
-
-.confirm-record-detail {
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-  margin-top: 2px;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.confirm-record-time {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-  margin-top: 2px;
-  font-variant-numeric: tabular-nums;
-}
-
-.confirm-actions {
-  display: flex;
-  gap: 10px;
-}
-
-.confirm-actions .btn {
-  flex: 1;
-}
 </style>
