@@ -15,17 +15,11 @@ import { buildCarePlan } from '@/services/carePlan'
 import { buildHandoffSummary, formatHandoffText } from '@/services/handoff'
 import { computeTodayStats } from '@/services/todayStats'
 import { dailyGuide } from '@/utils/dailyGuides'
-import {
-  formatAmount,
-  formatClock,
-  formatDate,
-  formatDuration,
-  startOfDay,
-} from '@/utils/format'
+import { startOfDay } from '@/utils/format'
 import { MS_PER_DAY, MS_PER_HOUR } from '@/constants'
 import { loadReminders } from '@/utils/reminderScheduler'
 import HandoffModal from '@/components/dashboard/HandoffModal.vue'
-import CareRow from '@/components/dashboard/CareRow.vue'
+import CarePlanRows from '@/components/dashboard/CarePlanRows.vue'
 import type { RecordKind } from '@/types'
 
 const props = defineProps<{ now: number }>()
@@ -87,10 +81,6 @@ const stats = computed(() =>
 /** 按月龄的每日参考（无出生日期时为 null） */
 const guide = computed(() => dailyGuide(babyStore.activeBaby ?? undefined))
 
-const lastDiaper = computed(() =>
-  [...diapers.value].sort((a, b) => b.time - a.time)[0],
-)
-
 const activeFeedingStart = computed(() => {
   const active = activeTimer.getByKind('feeding')
   if (!active) return undefined
@@ -141,108 +131,6 @@ const handoffText = computed(() =>
   ),
 )
 
-function timeLabel(ts: number): string {
-  const today = startOfDay(props.now)
-  if (ts >= today) return formatClock(ts)
-  if (ts >= today - MS_PER_DAY) return t('care.yesterday', { time: formatClock(ts) })
-  return `${formatDate(ts).slice(5)} ${formatClock(ts)}`
-}
-
-/** 距上次喂养结束（或开始）已过去多久 */
-const feedValue = computed(() => {
-  const f = plan.value.feeding
-  if (f.activeSince != null) {
-    return t('care.feedActive', {
-      duration: formatDuration(Math.max(0, props.now - f.activeSince)),
-    })
-  }
-  if (f.lastAt == null) return t('care.feedEmpty')
-  return `${formatDuration(Math.max(0, props.now - f.lastAt))}${t('common.ago')}`
-})
-
-/** 今日喂养汇总 + 上次喂养时间 */
-const feedHint = computed(() => {
-  const parts = [
-    t('care.todayMilk', {
-      amount: formatAmount(stats.value.totalMilk),
-      count: stats.value.feedCount,
-    }),
-  ]
-  if (plan.value.feeding.lastAt != null) {
-    parts.push(t('care.lastAt', { time: timeLabel(plan.value.feeding.lastAt) }))
-  }
-  return parts.join(' · ')
-})
-
-/** 吸奶次数 / 母乳库存 + 月龄奶量参考 */
-const feedMeta = computed(() => {
-  const parts = [
-    t('care.feedMeta', {
-      count: stats.value.pumpCount,
-      stock: formatAmount(stats.value.breastStock),
-    }),
-  ]
-  if (guide.value) parts.push(t('care.dailyGuide', { guide: guide.value.milk }))
-  return parts.join(' · ')
-})
-
-const sleepValue = computed(() => {
-  const s = plan.value.sleep
-  if (s.activeSince != null) {
-    return t('care.sleeping', {
-      duration: formatDuration(Math.max(0, props.now - s.activeSince)),
-    })
-  }
-  if (s.awakeMs == null) return t('care.sleepEmpty')
-  return t('care.awake', { duration: formatDuration(s.awakeMs) })
-})
-
-/** 今日睡眠总时长 + 上次睡眠结束时间 */
-const sleepHint = computed(() => {
-  const parts = [t('care.todaySleep', { duration: formatDuration(stats.value.sleepMs) })]
-  if (plan.value.sleep.lastEndAt != null) {
-    parts.push(t('care.lastAt', { time: timeLabel(plan.value.sleep.lastEndAt) }))
-  }
-  return parts.join(' · ')
-})
-
-/** 清醒窗口参考 + 月龄睡眠参考 */
-const sleepMeta = computed(() => {
-  const s = plan.value.sleep
-  const parts: string[] = []
-  if (s.activeSince != null) {
-    parts.push(t('care.sleepingHint'))
-  } else if (s.awakeMs != null) {
-    parts.push(
-      t('care.awakeHint', {
-        range: `${formatDuration(s.wakeMinMs)}–${formatDuration(s.wakeMaxMs)}`,
-      }),
-    )
-  }
-  if (guide.value) parts.push(t('care.dailyGuide', { guide: guide.value.sleep }))
-  return parts.join(' · ')
-})
-
-/** 距上次换尿布已过去多久 */
-const diaperValue = computed(() => {
-  const d = lastDiaper.value
-  if (!d) return t('care.diaperEmpty')
-  return `${formatDuration(Math.max(0, props.now - d.time))}${t('common.ago')}`
-})
-
-/** 今日换尿布次数 + 上次时间 */
-const diaperHint = computed(() => {
-  const parts = [t('care.todayDiaper', { count: stats.value.diaperCount })]
-  if (lastDiaper.value) {
-    parts.push(t('care.lastAt', { time: timeLabel(lastDiaper.value.time) }))
-  }
-  return parts.join(' · ')
-})
-
-const diaperMeta = computed(() =>
-  guide.value ? t('care.dailyGuide', { guide: guide.value.diaper }) : '',
-)
-
 /** 照护卡只展示喂养 / 睡眠 / 尿布，三者都为空时给出空态提示 */
 const hasCareRecords = computed(
   () => feedings.value.length + sleeps.value.length + diapers.value.length > 0,
@@ -262,40 +150,7 @@ const hasCareRecords = computed(
       </button>
     </div>
 
-    <div class="care-list">
-      <CareRow
-        icon="🍼"
-        tone="feed"
-        :label="t('care.feeding')"
-        :value="feedValue"
-        :hint="feedHint"
-        :meta="feedMeta"
-        :live="plan.feeding.activeSince != null"
-        :attention="plan.feeding.overdue && plan.feeding.activeSince == null"
-        @select="emit('add', 'feeding')"
-      />
-      <CareRow
-        icon="😴"
-        tone="sleep"
-        :label="t('care.sleep')"
-        :value="sleepValue"
-        :hint="sleepHint"
-        :meta="sleepMeta || undefined"
-        :live="plan.sleep.activeSince != null"
-        :attention="plan.sleep.overAwake && plan.sleep.activeSince == null"
-        @select="emit('add', 'sleep')"
-      />
-      <CareRow
-        icon="🧷"
-        tone="diaper"
-        :label="t('care.diaper')"
-        :value="diaperValue"
-        :hint="diaperHint"
-        :meta="diaperMeta || undefined"
-        :attention="plan.diaper.overdue && plan.diaper.lastAt != null"
-        @select="emit('add', 'diaper')"
-      />
-    </div>
+    <CarePlanRows :plan="plan" :stats="stats" :guide="guide" :now="now" @add="emit('add', $event)" />
 
     <p v-if="!hasCareRecords" class="care-empty">{{ t('care.empty') }}</p>
 
@@ -363,11 +218,6 @@ const hasCareRecords = computed(
 
 .care-handoff:active {
   transform: scale(var(--tap-scale));
-}
-
-.care-list {
-  display: flex;
-  flex-direction: column;
 }
 
 .care-empty {
