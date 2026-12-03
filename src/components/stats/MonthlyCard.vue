@@ -5,6 +5,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CountUp from '@/components/common/CountUp.vue'
+import MonthSwitcher from '@/components/stats/MonthSwitcher.vue'
 import {
   buildCareInsights,
   buildGrowthVelocity,
@@ -38,7 +39,6 @@ const careInsights = computed(() =>
 const growthVelocity = computed(() => buildGrowthVelocity(props.growths, props.activeBaby))
 
 const monthDays = computed(() => Math.max(1, monthly.value.current.dayCount))
-const isCurrentMonth = computed(() => props.monthOffset >= 0)
 
 function monthLabelOf(start: number): string {
   const d = new Date(start)
@@ -184,34 +184,13 @@ function handlePrint() {
 
 <template>
   <div class="card overview-card monthly-card">
-    <div class="month-switch">
-      <button
-        class="month-nav"
-        type="button"
-        :aria-label="t('stats.monthly.prevMonth')"
-        @click="emit('update:monthOffset', monthOffset - 1)"
-      >
-        ‹
-      </button>
-      <span class="month-label">{{ monthLabel }}</span>
-      <button
-        class="month-nav"
-        type="button"
-        :aria-label="t('stats.monthly.nextMonth')"
-        :disabled="isCurrentMonth"
-        @click="emit('update:monthOffset', monthOffset + 1)"
-      >
-        ›
-      </button>
-      <button
-        v-if="!isCurrentMonth"
-        class="month-back"
-        type="button"
-        @click="emit('update:monthOffset', 0)"
-      >
-        {{ t('stats.monthly.backToCurrent') }}
-      </button>
-    </div>
+    <MonthSwitcher
+      :month-label="monthLabel"
+      :is-current-month="monthOffset >= 0"
+      @prev="emit('update:monthOffset', monthOffset - 1)"
+      @next="emit('update:monthOffset', monthOffset + 1)"
+      @back="emit('update:monthOffset', 0)"
+    />
 
     <template v-if="monthly.hasData">
       <span class="overview-sub">{{ t('stats.monthly.sub', { days: monthDays }) }}</span>
@@ -355,51 +334,6 @@ function handlePrint() {
 }
 
 /* —— 月报 —— */
-.month-switch {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.month-nav {
-  width: 30px;
-  height: 30px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  border: 1px solid var(--glass-border);
-  background: var(--surface-translucent);
-  color: var(--text);
-  font-size: var(--fs-lg);
-  line-height: 1;
-  cursor: pointer;
-}
-
-.month-nav:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.month-label {
-  font-size: var(--fs-base);
-  font-weight: 700;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-
-.month-back {
-  margin-left: auto;
-  border: none;
-  background: none;
-  padding: 4px 6px;
-  color: var(--primary);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  cursor: pointer;
-}
-
 .month-rows {
   display: grid;
   gap: 6px;
