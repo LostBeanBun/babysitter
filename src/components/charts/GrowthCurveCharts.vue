@@ -5,11 +5,12 @@ import type { EChartsOption } from 'echarts'
 import GrowthConclusionCard, { type GrowthConclusionItem } from '@/components/charts/GrowthConclusionCard.vue'
 import GrowthMetricChart from '@/components/charts/GrowthMetricChart.vue'
 import WhoInfoModal from '@/components/charts/WhoInfoModal.vue'
-import { whoData, type WhoField, type WhoPercentileKey } from '@/constants/whoGrowth'
+import { whoData, type WhoField } from '@/constants/whoGrowth'
 import { ageInMonths } from '@/utils/age'
 import { estimatePercentile, percentileBand } from '@/utils/growthPercentile'
 import { useChartTheme } from '@/composables/useChartTheme'
 import { CHART_COLORS } from '@/constants'
+import { growthChartOption } from '@/services/chartOptions'
 import { startOfDay, addMonths, parseDateOnly } from '@/utils/format'
 import type { BabyGender, GrowthRecord } from '@/types'
 
@@ -83,11 +84,6 @@ const growthXMaxTs = computed(() =>
   ),
 )
 
-/** WHO 参考线数据（x 为月龄对应的日历日期时间戳） */
-function whoSeries(field: WhoField, key: WhoPercentileKey): [number, number][] {
-  return whoPoints.value.filter((p) => p.month <= growthXMax.value).map((p) => [monthToTs(p.month), p[field][key]])
-}
-
 /** 时间轴标签：M/D（跨年显示 YY/M/D，保持标签紧凑避免重叠） */
 const tsAxisLabel = (v: number) => {
   const d = new Date(v)
@@ -123,146 +119,74 @@ function growthSubtitle(field: WhoField, points: { ts: number; value: number }[]
   return t('stats.growthSub', { name: props.babyName })
 }
 
-/** 趋势图 tooltip：显示日期 + 各系列数值，用户数据行附加估算百分位 */
-const growthTooltip = (unit: string, field: WhoField, label: string) => ({
-  trigger: 'axis' as const,
-  formatter: (params: unknown) => {
-    const list = params as Array<{ seriesName: string; marker: string; value?: [number, number] }>
-    const first = list.find((p) => Array.isArray(p.value))
-    if (!first?.value) return ''
-    const d = new Date(first.value[0])
-    const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    const month = props.birthDate ? ageInMonths(props.birthDate, first.value[0]) : null
-    const lines = list.map((p) => {
-      const v = Array.isArray(p.value) ? p.value[1] : null
-      let line = `${p.marker}${p.seriesName}: ${v != null ? Number(v).toFixed(1) : '-'} ${unit}`
-      if (v != null && month != null && p.seriesName === label) {
-        line += ` ≈ P${estimatePercentile(whoPoints.value, month, field, v)}`
-      }
-      return line
-    })
-    return `<b>${dateStr}</b><br/>${lines.join('<br/>')}`
-  },
-})
+const weightOption = computed(() =>
+  growthChartOption({
+    theme: {
+      axisColor: axisColor.value,
+      axisLineColor: axisLineColor.value,
+      splitLineColor: splitLineColor.value,
+    },
+    whoColors: whoColors.value,
+    points: weightPoints.value,
+    field: 'weight',
+    label: t('stats.babyWeight'),
+    unit: 'kg',
+    color: CHART_COLORS.feedAmount,
+    xMin: growthXMin.value,
+    xMax: growthXMaxTs.value,
+    birthTs: birthTs.value,
+    maxMonth: growthXMax.value,
+    birthDate: props.birthDate,
+    whoPoints: whoPoints.value,
+    xLabel: tsAxisLabel,
+  }),
+)
 
-/** WHO 参考线颜色（P15/P85 更浅，突出 P3-P97 区间；暗色下整体加深避免刺眼） */
-const WHO_LINE_COLORS = computed<Record<WhoPercentileKey, string>>(() => ({
-  p97: whoColors.value.mid,
-  p85: whoColors.value.soft,
-  p50: whoColors.value.strong,
-  p15: whoColors.value.soft,
-  p3: whoColors.value.mid,
-}))
+const heightOption = computed(() =>
+  growthChartOption({
+    theme: {
+      axisColor: axisColor.value,
+      axisLineColor: axisLineColor.value,
+      splitLineColor: splitLineColor.value,
+    },
+    whoColors: whoColors.value,
+    points: heightPoints.value,
+    field: 'length',
+    label: t('stats.babyHeight'),
+    unit: 'cm',
+    color: CHART_COLORS.sleep,
+    xMin: growthXMin.value,
+    xMax: growthXMaxTs.value,
+    birthTs: birthTs.value,
+    maxMonth: growthXMax.value,
+    birthDate: props.birthDate,
+    whoPoints: whoPoints.value,
+    xLabel: tsAxisLabel,
+  }),
+)
 
-function growthSeries(
-  field: WhoField,
-  data: { ts: number; value: number }[],
-  mainColor: string,
-  label: string,
-): EChartsOption['series'] {
-  const keys: WhoPercentileKey[] = ['p97', 'p85', 'p50', 'p15', 'p3']
-  const series: EChartsOption['series'] = keys.map((k) => ({
-    name: k.toUpperCase(),
-    type: 'line',
-    data: whoSeries(field, k),
-    symbol: 'none',
-    smooth: 0.4,
-    lineStyle: { width: 1, color: WHO_LINE_COLORS.value[k], type: 'dashed' },
-    itemStyle: { color: WHO_LINE_COLORS.value[k] },
-  }))
-  series.push({
-    name: label,
-    type: 'line',
-    data: data.map((p) => [p.ts, p.value]),
-    smooth: true,
-    symbol: 'circle',
-    symbolSize: 7,
-    lineStyle: { width: 2.5, color: mainColor },
-    itemStyle: { color: mainColor },
-  })
-  return series
-}
-
-const weightOption = computed<EChartsOption>(() => ({
-  grid: { left: 44, right: 16, top: 34, bottom: 30 },
-  legend: {
-    top: 4,
-    left: 'center',
-    itemWidth: 14,
-    itemHeight: 8,
-    itemGap: 12,
-    textStyle: { fontSize: 10, color: axisColor.value },
-  },
-  xAxis: {
-    type: 'value',
-    min: growthXMin.value,
-    max: growthXMaxTs.value,
-    axisLabel: { color: axisColor.value, fontSize: 10, formatter: tsAxisLabel, hideOverlap: true },
-    axisLine: { lineStyle: { color: axisLineColor.value } },
-  },
-  yAxis: {
-    type: 'value',
-    scale: true,
-    axisLabel: { color: axisColor.value, fontSize: 10, formatter: (v: number) => `${v}kg`, hideOverlap: true },
-    splitLine: { lineStyle: { color: splitLineColor.value } },
-  },
-  tooltip: growthTooltip('kg', 'weight', t('stats.babyWeight')),
-  series: growthSeries('weight', weightPoints.value, CHART_COLORS.feedAmount, t('stats.babyWeight')),
-}))
-
-const heightOption = computed<EChartsOption>(() => ({
-  grid: { left: 44, right: 16, top: 34, bottom: 30 },
-  legend: {
-    top: 4,
-    left: 'center',
-    itemWidth: 14,
-    itemHeight: 8,
-    itemGap: 12,
-    textStyle: { fontSize: 10, color: axisColor.value },
-  },
-  xAxis: {
-    type: 'value',
-    min: growthXMin.value,
-    max: growthXMaxTs.value,
-    axisLabel: { color: axisColor.value, fontSize: 10, formatter: tsAxisLabel, hideOverlap: true },
-    axisLine: { lineStyle: { color: axisLineColor.value } },
-  },
-  yAxis: {
-    type: 'value',
-    scale: true,
-    axisLabel: { color: axisColor.value, fontSize: 10, formatter: (v: number) => `${v}cm`, hideOverlap: true },
-    splitLine: { lineStyle: { color: splitLineColor.value } },
-  },
-  tooltip: growthTooltip('cm', 'length', t('stats.babyHeight')),
-  series: growthSeries('length', heightPoints.value, CHART_COLORS.sleep, t('stats.babyHeight')),
-}))
-
-const hcOption = computed<EChartsOption>(() => ({
-  grid: { left: 44, right: 16, top: 34, bottom: 30 },
-  legend: {
-    top: 4,
-    left: 'center',
-    itemWidth: 14,
-    itemHeight: 8,
-    itemGap: 12,
-    textStyle: { fontSize: 10, color: axisColor.value },
-  },
-  xAxis: {
-    type: 'value',
-    min: growthXMin.value,
-    max: growthXMaxTs.value,
-    axisLabel: { color: axisColor.value, fontSize: 10, formatter: tsAxisLabel, hideOverlap: true },
-    axisLine: { lineStyle: { color: axisLineColor.value } },
-  },
-  yAxis: {
-    type: 'value',
-    scale: true,
-    axisLabel: { color: axisColor.value, fontSize: 10, formatter: (v: number) => `${v}cm`, hideOverlap: true },
-    splitLine: { lineStyle: { color: splitLineColor.value } },
-  },
-  tooltip: growthTooltip('cm', 'hc', t('stats.babyHead')),
-  series: growthSeries('hc', hcPoints.value, '#6AB0D8', t('stats.babyHead')),
-}))
+const hcOption = computed(() =>
+  growthChartOption({
+    theme: {
+      axisColor: axisColor.value,
+      axisLineColor: axisLineColor.value,
+      splitLineColor: splitLineColor.value,
+    },
+    whoColors: whoColors.value,
+    points: hcPoints.value,
+    field: 'hc',
+    label: t('stats.babyHead'),
+    unit: 'cm',
+    color: '#6AB0D8',
+    xMin: growthXMin.value,
+    xMax: growthXMaxTs.value,
+    birthTs: birthTs.value,
+    maxMonth: growthXMax.value,
+    birthDate: props.birthDate,
+    whoPoints: whoPoints.value,
+    xLabel: tsAxisLabel,
+  }),
+)
 
 const weightSubtitle = computed(() => growthSubtitle('weight', weightPoints.value))
 const heightSubtitle = computed(() => growthSubtitle('length', heightPoints.value))
