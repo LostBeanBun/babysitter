@@ -14,6 +14,7 @@ import { useTemperatureStore } from '@/stores/temperature'
 import { useMilestoneStore } from '@/stores/milestone'
 import PageHeader from '@/components/common/PageHeader.vue'
 import TimelineList from '@/components/timeline/TimelineList.vue'
+import LogFilterBar from '@/components/log/LogFilterBar.vue'
 import BaseModal from '@/components/common/BaseModal.vue'
 import RecordFormModal from '@/components/common/RecordFormModal.vue'
 import { buildTimelineEntries } from '@/services/timeline'
@@ -58,38 +59,11 @@ const filter = ref<RecordKind | 'all'>('all')
 
 /** 按日期筛选：null=全部，否则为单日 0 点时间戳 */
 const dateFilter = ref<number | null>(null)
-/** 日期面板展开状态 */
-const dateOpen = ref(false)
-
-const todayStart = computed(() => startOfDay(Date.now()))
-
-/** 当前日期筛选的显示标签 */
-const dateFilterLabel = computed(() => {
-  if (!dateFilter.value) return ''
-  if (dateFilter.value === todayStart.value) return t('log.dateToday')
-  const d = new Date(dateFilter.value)
-  return `${d.getMonth() + 1}/${d.getDate()}`
-})
-
 function matchDate(ts: number): boolean {
   const d = dateFilter.value
   if (!d) return true
   const day = startOfDay(ts)
   return day === d
-}
-
-const customDate = ref('')
-
-function applyDateFilter() {
-  if (!customDate.value) return
-  const ts = new Date(`${customDate.value}T00:00:00`).getTime()
-  if (isNaN(ts)) return
-  dateFilter.value = ts
-}
-
-function clearDateFilter() {
-  dateFilter.value = null
-  customDate.value = ''
 }
 
 /** 删除撤销：过滤待删除记录 */
@@ -198,62 +172,16 @@ watch(
   { immediate: true },
 )
 
-const filters = [
-  { key: 'all' as const, labelKey: 'log.filters.all' },
-  ...RECORD_KINDS.map((k) => ({ key: k, labelKey: KIND_META[k].labelKey })),
-]
-
-const currentFilterLabel = computed(() => t(filters.find((f) => f.key === filter.value)?.labelKey ?? 'log.filters.all'))
+const currentFilterLabel = computed(() =>
+  filter.value === 'all' ? t('log.filters.all') : t(KIND_META[filter.value].labelKey),
+)
 </script>
 
 <template>
   <div class="page log-page">
     <PageHeader />
 
-    <div class="filter-toolbar">
-      <template v-if="!dateOpen">
-        <label class="filter-select-label" for="filter-select">{{ t('log.filterLabel') }}</label>
-        <select id="filter-select" v-model="filter" class="form-input filter-select">
-          <option v-for="f in filters" :key="f.key" :value="f.key">{{ t(f.labelKey) }}</option>
-        </select>
-        <span v-if="dateFilter !== null" class="date-selected-label">{{ dateFilterLabel }}</span>
-      </template>
-      <div v-else class="date-wrap">
-        <div class="date-custom">
-          <input
-            v-model="customDate"
-            type="date"
-            class="form-input date-input"
-            :aria-label="t('log.dateFilter')"
-            :title="t('log.dateFilter')"
-            @change="applyDateFilter"
-          />
-          <button
-            v-if="dateFilter !== null"
-            type="button"
-            class="date-clear"
-            :aria-label="t('log.dateClear')"
-            :title="t('log.dateClear')"
-            @click="clearDateFilter"
-          >
-            ✕
-          </button>
-        </div>
-      </div>
-      <button
-        type="button"
-        class="date-toggle"
-        :class="{ active: dateOpen, filtered: dateFilter !== null }"
-        :title="t('log.dateFilter')"
-        :aria-label="t('log.dateFilter')"
-        @click="dateOpen = !dateOpen"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="19" height="19" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="18" rx="2" />
-          <path d="M16 2v4M8 2v4M3 10h18" />
-        </svg>
-      </button>
-    </div>
+    <LogFilterBar v-model:filter="filter" v-model:date-filter="dateFilter" />
 
     <div class="card">
       <div v-if="logLoading" class="log-skeleton" aria-hidden="true">
@@ -305,133 +233,6 @@ const currentFilterLabel = computed(() => t(filters.find((f) => f.key === filter
 </template>
 
 <style scoped>
-.filter-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px var(--space-1) 14px;
-}
-
-.filter-select-label {
-  font-size: var(--fs-13);
-  font-weight: 600;
-  color: var(--text-secondary);
-  flex-shrink: 0;
-}
-
-.filter-select {
-  flex: 1;
-  min-width: 0;
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-xs);
-}
-
-/* ===== 平板适配（700–1439px）：筛选下拉不再拉满整行 ===== */
-@media (min-width: 700px) and (max-width: 1439px) {
-  .filter-select {
-    max-width: 320px;
-  }
-}
-
-.date-toggle {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  min-height: 0;
-  border-radius: var(--radius);
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-secondary);
-  background: var(--surface);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--shadow-glass);
-  transition:
-    color var(--dur-base) var(--ease-out),
-    background var(--dur-base) var(--ease-out),
-    transform var(--dur-slow) var(--spring),
-    border-color var(--dur-base) var(--ease-out);
-}
-
-.date-toggle:hover {
-  color: var(--primary);
-  border-color: var(--primary);
-}
-
-.date-toggle:active {
-  transform: scale(var(--tap-scale-strong));
-}
-
-.date-toggle.active {
-  color: var(--primary);
-  background: var(--primary-soft);
-  border-color: var(--primary);
-}
-
-.date-toggle.filtered {
-  color: var(--primary);
-  border-color: var(--primary);
-}
-
-.date-selected-label {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--primary);
-  background: var(--primary-soft);
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-pill);
-  margin-left: var(--space-2);
-  flex-shrink: 0;
-}
-
-.date-wrap {
-  flex: 1;
-  min-width: 0;
-}
-
-.date-custom {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.date-input {
-  flex: 1;
-  min-width: 0;
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-xs);
-  font-size: var(--fs-13);
-  padding: var(--space-2) 10px;
-}
-
-.date-sep {
-  color: var(--text-muted);
-  font-size: var(--fs-13);
-  flex-shrink: 0;
-}
-
-.date-clear {
-  width: 44px;
-  height: 44px;
-  min-height: 0;
-  border-radius: 50%;
-  flex-shrink: 0;
-  color: var(--text-muted);
-  font-size: var(--fs-14);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-}
-
-.date-clear:active {
-  transform: scale(var(--tap-scale));
-  background: var(--surface-2);
-}
-
 .empty-inline {
   text-align: center;
   padding: 40px var(--space-3);
