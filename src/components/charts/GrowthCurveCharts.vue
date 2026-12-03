@@ -2,8 +2,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { EChartsOption } from 'echarts'
-import ChartCard from '@/components/charts/ChartCard.vue'
 import GrowthConclusionCard, { type GrowthConclusionItem } from '@/components/charts/GrowthConclusionCard.vue'
+import GrowthMetricChart from '@/components/charts/GrowthMetricChart.vue'
 import WhoInfoModal from '@/components/charts/WhoInfoModal.vue'
 import { whoData, type WhoField, type WhoPercentileKey } from '@/constants/whoGrowth'
 import { ageInMonths } from '@/utils/age'
@@ -295,73 +295,32 @@ const conclusions = computed(() =>
 <template>
   <div class="growth-curve-charts">
     <template v-if="hasBirthDate">
-      <ChartCard
-        v-if="weightPoints.length > 0"
+      <GrowthMetricChart
         :title="t('stats.growthTitle')"
         :subtitle="weightSubtitle"
+        :has-data="weightPoints.length > 0"
         :option="weightOption"
-      >
-        <template #title-action>
-          <button
-            class="growth-info-btn"
-            :aria-label="t('stats.whoInfoTitle')"
-            @click="growthInfoOpen = true"
-          >
-            ?
-          </button>
-        </template>
-      </ChartCard>
-      <ChartCard
-        v-else-if="hasGrowthData"
-        :title="t('stats.growthTitle')"
-        :subtitle="t('stats.growthEmpty')"
-        :option="emptyOption"
+        :empty-subtitle="hasGrowthData ? t('stats.growthEmpty') : ''"
+        :empty-option="emptyOption"
+        @show-info="growthInfoOpen = true"
       />
-
-      <ChartCard
-        v-if="heightPoints.length > 0"
+      <GrowthMetricChart
         :title="t('stats.heightTitle')"
         :subtitle="heightSubtitle"
+        :has-data="heightPoints.length > 0"
         :option="heightOption"
-      >
-        <template #title-action>
-          <button
-            class="growth-info-btn"
-            :aria-label="t('stats.whoInfoTitle')"
-            @click="growthInfoOpen = true"
-          >
-            ?
-          </button>
-        </template>
-      </ChartCard>
-      <ChartCard
-        v-else-if="hasGrowthData"
-        :title="t('stats.heightTitle')"
-        :subtitle="t('stats.heightEmpty')"
-        :option="emptyOption"
+        :empty-subtitle="hasGrowthData ? t('stats.heightEmpty') : ''"
+        :empty-option="emptyOption"
+        @show-info="growthInfoOpen = true"
       />
-
-      <ChartCard
-        v-if="hcPoints.length > 0"
+      <GrowthMetricChart
         :title="t('stats.hcTitle')"
         :subtitle="hcSubtitle"
+        :has-data="hcPoints.length > 0"
         :option="hcOption"
-      >
-        <template #title-action>
-          <button
-            class="growth-info-btn"
-            :aria-label="t('stats.whoInfoTitle')"
-            @click="growthInfoOpen = true"
-          >
-            ?
-          </button>
-        </template>
-      </ChartCard>
-      <ChartCard
-        v-else-if="hasGrowthData"
-        :title="t('stats.hcTitle')"
-        :subtitle="t('stats.hcEmpty')"
-        :option="emptyOption"
+        :empty-subtitle="hasGrowthData ? t('stats.hcEmpty') : ''"
+        :empty-option="emptyOption"
+        @show-info="growthInfoOpen = true"
       />
 
       <div v-if="!hasGrowthData" class="card empty-inline">
@@ -387,37 +346,9 @@ const conclusions = computed(() =>
     gap: 10px;
   }
 
-  .growth-curve-charts .card + .card {
+  .growth-curve-charts :deep(.card + .card) {
     margin-top: 0;
   }
-}
-
-.growth-info-btn {
-  flex-shrink: 0;
-  min-height: 0;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1px solid var(--glass-border);
-  background: var(--surface-2);
-  color: var(--text-secondary);
-  font-size: var(--fs-13);
-  font-weight: 700;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition:
-    background var(--dur-slow) var(--spring),
-    color var(--dur-base) var(--ease-out),
-    border-color var(--dur-base) var(--ease-out);
-}
-
-.growth-info-btn:hover {
-  background: var(--primary-soft);
-  color: var(--primary);
-  border-color: var(--primary);
 }
 
 .empty-inline {
