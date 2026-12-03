@@ -25,6 +25,7 @@ import {
 import { MS_PER_DAY, MS_PER_HOUR } from '@/constants'
 import { loadReminders } from '@/utils/reminderScheduler'
 import HandoffModal from '@/components/dashboard/HandoffModal.vue'
+import CareRow from '@/components/dashboard/CareRow.vue'
 import type { RecordKind } from '@/types'
 
 const props = defineProps<{ now: number }>()
@@ -262,62 +263,38 @@ const hasCareRecords = computed(
     </div>
 
     <div class="care-list">
-      <button type="button" class="care-row" @click="emit('add', 'feeding')">
-        <span class="care-lead">
-          <span class="care-icon care-icon--feed" aria-hidden="true">🍼</span>
-          <span class="care-label">{{ t('care.feeding') }}</span>
-        </span>
-        <span class="care-body">
-          <span
-            class="care-value"
-            :class="{
-              'care-value--live': plan.feeding.activeSince != null,
-              'care-value--attention': plan.feeding.overdue && plan.feeding.activeSince == null,
-            }"
-            >{{ feedValue }}</span
-          >
-          <span class="care-hint">{{ feedHint }}</span>
-          <span class="care-meta">{{ feedMeta }}</span>
-        </span>
-        <span class="care-chevron" aria-hidden="true">›</span>
-      </button>
-
-      <button type="button" class="care-row" @click="emit('add', 'sleep')">
-        <span class="care-lead">
-          <span class="care-icon care-icon--sleep" aria-hidden="true">😴</span>
-          <span class="care-label">{{ t('care.sleep') }}</span>
-        </span>
-        <span class="care-body">
-          <span
-            class="care-value"
-            :class="{
-              'care-value--live': plan.sleep.activeSince != null,
-              'care-value--attention': plan.sleep.overAwake && plan.sleep.activeSince == null,
-            }"
-            >{{ sleepValue }}</span
-          >
-          <span class="care-hint">{{ sleepHint }}</span>
-          <span v-if="sleepMeta" class="care-meta">{{ sleepMeta }}</span>
-        </span>
-        <span class="care-chevron" aria-hidden="true">›</span>
-      </button>
-
-      <button type="button" class="care-row" @click="emit('add', 'diaper')">
-        <span class="care-lead">
-          <span class="care-icon care-icon--diaper" aria-hidden="true">🧷</span>
-          <span class="care-label">{{ t('care.diaper') }}</span>
-        </span>
-        <span class="care-body">
-          <span
-            class="care-value"
-            :class="{ 'care-value--attention': plan.diaper.overdue && plan.diaper.lastAt != null }"
-            >{{ diaperValue }}</span
-          >
-          <span class="care-hint">{{ diaperHint }}</span>
-          <span v-if="diaperMeta" class="care-meta">{{ diaperMeta }}</span>
-        </span>
-        <span class="care-chevron" aria-hidden="true">›</span>
-      </button>
+      <CareRow
+        icon="🍼"
+        tone="feed"
+        :label="t('care.feeding')"
+        :value="feedValue"
+        :hint="feedHint"
+        :meta="feedMeta"
+        :live="plan.feeding.activeSince != null"
+        :attention="plan.feeding.overdue && plan.feeding.activeSince == null"
+        @select="emit('add', 'feeding')"
+      />
+      <CareRow
+        icon="😴"
+        tone="sleep"
+        :label="t('care.sleep')"
+        :value="sleepValue"
+        :hint="sleepHint"
+        :meta="sleepMeta || undefined"
+        :live="plan.sleep.activeSince != null"
+        :attention="plan.sleep.overAwake && plan.sleep.activeSince == null"
+        @select="emit('add', 'sleep')"
+      />
+      <CareRow
+        icon="🧷"
+        tone="diaper"
+        :label="t('care.diaper')"
+        :value="diaperValue"
+        :hint="diaperHint"
+        :meta="diaperMeta || undefined"
+        :attention="plan.diaper.overdue && plan.diaper.lastAt != null"
+        @select="emit('add', 'diaper')"
+      />
     </div>
 
     <p v-if="!hasCareRecords" class="care-empty">{{ t('care.empty') }}</p>
@@ -393,118 +370,6 @@ const hasCareRecords = computed(
   flex-direction: column;
 }
 
-.care-row {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) 16px;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 68px;
-  padding: 10px 0;
-  border: 0;
-  border-top: 1px solid var(--glass-border);
-  background: transparent;
-  text-align: left;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  transition: background var(--dur-base) ease;
-}
-
-.care-row:first-child {
-  border-top: 0;
-}
-
-/* 左侧组合：图标在上、类别名在下，整体居中 */
-.care-lead {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  min-width: 0;
-}
-
-.care-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 12px;
-  font-size: var(--fs-18);
-}
-
-.care-icon--feed {
-  background: rgba(242, 162, 140, 0.16);
-}
-
-.care-icon--sleep {
-  background: rgba(143, 185, 216, 0.18);
-}
-
-.care-icon--diaper {
-  background: rgba(154, 143, 200, 0.18);
-}
-
-.care-body {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 2px;
-}
-
-/* 类别名：图标下方的居中说明 */
-.care-label {
-  color: var(--text-secondary);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-/* 核心数值（距上次多久 / 进行中）：全行最突出 */
-.care-value {
-  overflow: hidden;
-  color: var(--text);
-  font-size: var(--fs-16);
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 正在喂 / 正在睡：计时进行中，用主题色提示关注 */
-.care-value--live {
-  color: var(--primary-dark);
-}
-
-/* 超参考间隔：喂养超月龄间隔、清醒超窗口、换尿布超提醒间隔，用警示色提示 */
-.care-value--attention {
-  color: var(--danger);
-}
-
-.care-hint {
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: var(--fs-sm);
-  line-height: 1.35;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.care-meta {
-  color: var(--text-muted);
-  font-size: var(--fs-xs);
-  line-height: 1.35;
-}
-
-.care-chevron {
-  color: var(--text-muted);
-  font-size: var(--fs-lg);
-  line-height: 1;
-}
-
 .care-empty {
   margin: 8px 0 0;
   padding-top: 8px;
@@ -518,15 +383,10 @@ const hasCareRecords = computed(
   .care-handoff:hover {
     background: var(--primary-glow);
   }
-
-  .care-row:hover {
-    background: var(--surface-2);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .care-handoff,
-  .care-row {
+  .care-handoff {
     transition: none;
   }
 
