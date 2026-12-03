@@ -5,6 +5,7 @@ import PageHeader from '@/components/common/PageHeader.vue'
 import CountUp from '@/components/common/CountUp.vue'
 import ChartCard from '@/components/charts/ChartCard.vue'
 import GrowthCurveCharts from '@/components/charts/GrowthCurveCharts.vue'
+import CompareCard from '@/components/stats/CompareCard.vue'
 import { useBabyStore } from '@/stores/baby'
 import { useFeedingStore } from '@/stores/feeding'
 import { useDiaperStore } from '@/stores/diaper'
@@ -145,25 +146,6 @@ const diaperOption = computed(() => diaperTrendOption(trendArgs()))
 const pumpOption = computed(() => pumpTrendOption(trendArgs()))
 const temperatureOption = computed(() => temperatureTrendOption(trendArgs()))
 
-// 对比面板格式化
-function formatMetricValue(key: string, value: number): string {
-  if (key === 'sleepMs') return formatDuration(value)
-  if (
-    key === 'totalMilkAmount' ||
-    key === 'breastMilkAmount' ||
-    key === 'formulaAmount' ||
-    key === 'pumpAmount'
-  ) {
-    return `${Math.round(value)} ml`
-  }
-  return t('common.times', { n: Math.round(value) })
-}
-
-function formatComparisonValue(c: ComparisonResult, value: number): string {
-  return formatMetricValue(c.key, value)
-}
-
-/** 日均值：次数保留一位小数，避免低频指标被取整成 0（月报环比用） */
 function formatDailyMetricValue(key: string, value: number): string {
   if (key === 'sleepMs') return formatDuration(value)
   if (
@@ -177,11 +159,6 @@ function formatDailyMetricValue(key: string, value: number): string {
   return t('common.times', { n: value.toFixed(1) })
 }
 
-/** 对比行文案：上一周期 → 当前周期（睡眠时长等长文本换行展示，title 挂完整文案） */
-function compareChangeText(c: ComparisonResult): string {
-  return `${formatComparisonValue(c, c.previous)} → ${formatComparisonValue(c, c.current)}`
-}
-
 const rangeLabel = computed(() => t(range.value.label))
 
 // —— 区间汇总（周报/月报）——
@@ -189,11 +166,6 @@ const summaryDays = computed(() => Math.max(1, currentAgg.value.dayCount))
 const rangeGrowthCount = computed(
   () => growthStore.growths.filter((g) => g.date >= rangeStart.value && g.date < rangeEnd.value).length,
 )
-
-/** 对比值格式化工厂：供 CountUp 滚动时逐帧格式化 */
-function compareFormat(c: ComparisonResult): (n: number) => string {
-  return (n: number) => formatComparisonValue(c, n)
-}
 
 const summaryItems = computed(() => {
   const agg = currentAgg.value
@@ -676,21 +648,7 @@ async function handleShareReport() {
     </template>
 
     <!-- 对比：与上一周期对比 -->
-    <div v-else-if="activeView === 'compare'" class="card overview-card">
-      <span class="overview-sub">{{ t('stats.compareSub', { range: rangeLabel }) }}</span>
-      <div class="compare-grid">
-        <div v-for="c in comparisons" :key="c.key" class="compare-item">
-          <p class="compare-label">{{ t(c.label) }}</p>
-          <p class="compare-value"><CountUp :value="c.current" :format="compareFormat(c)" /></p>
-          <div class="compare-change-row">
-            <span class="compare-change" :class="c.change === null ? 'none' : c.change >= 0 ? 'up' : 'down'">
-              {{ c.change === null ? '—' : formatPercentChange(c.change) }}
-            </span>
-            <span class="compare-prev" :title="compareChangeText(c)">{{ compareChangeText(c) }}</span>
-          </div>
-        </div>
-      </div>
-    </div>
+    <CompareCard v-else-if="activeView === 'compare'" :comparisons="comparisons" :range-label="rangeLabel" />
 
     <!-- 月报：自然月汇总 + 上月日均对比 + 照护洞察 + 成长速度 -->
     <div v-else class="card overview-card monthly-card">
@@ -989,121 +947,6 @@ async function handleShareReport() {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.compare-head {
-  margin-bottom: var(--space-3);
-}
-
-.compare-title {
-  font-size: var(--fs-base);
-  font-weight: 700;
-  color: var(--text);
-}
-
-.compare-sub {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-  margin-top: 2px;
-  display: block;
-}
-
-.compare-grid {
-  display: grid;
-  /* minmax(0,1fr) 防止长文案（如睡眠时长）把所在列撑宽导致三列不齐 */
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-@media (max-width: 400px) {
-  .compare-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-}
-
-.compare-item {
-  min-width: 0;
-  background: var(--surface-translucent);
-  backdrop-filter: var(--glass-blur-light);
-  -webkit-backdrop-filter: var(--glass-blur-light);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius);
-  padding: 11px var(--space-2);
-  text-align: center;
-  transition: transform var(--dur-slow) var(--spring);
-  box-shadow: var(--shadow-glass);
-}
-
-.compare-item:active {
-  transform: scale(var(--tap-scale));
-}
-
-.compare-label {
-  font-size: var(--fs-xs);
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.compare-value {
-  font-size: var(--fs-base);
-  font-weight: 700;
-  color: var(--text);
-  margin-top: 3px;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.compare-change-row {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  margin-top: var(--space-1);
-  min-width: 0;
-}
-
-.compare-change {
-  font-size: var(--fs-13);
-  font-weight: 700;
-}
-
-.compare-change.up {
-  color: var(--primary);
-}
-
-.compare-change.down {
-  color: var(--accent-green);
-}
-
-.compare-change.none {
-  color: var(--text-muted);
-}
-
-.compare-prev {
-  font-size: var(--fs-2xs);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  max-width: 100%;
-  /* 长文本（睡眠时长 前 → 后）自然换行，避免撑破网格列宽 */
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 400px) {
-  .compare-item {
-    padding: var(--space-2) var(--space-1);
-  }
-
-  .compare-value {
-    font-size: var(--fs-13);
-  }
-
-  .compare-prev {
-    font-size: var(--fs-2xs);
-  }
 }
 
 .note-text {
