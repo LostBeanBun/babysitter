@@ -18,6 +18,7 @@ import {
 import { getNotifyStatus, requestNotifyPermission, type NotifyStatus } from '@/services/notification'
 import { showToast } from '@/composables/useToast'
 import ReminderParam from '@/components/settings/ReminderParam.vue'
+import ReminderToggle from '@/components/settings/ReminderToggle.vue'
 import type { Baby } from '@/types'
 
 const props = defineProps<{ activeBaby: Baby | null }>()
@@ -148,21 +149,12 @@ onUnmounted(() => {
       <span class="notify-text">{{ notifyStatusText }}</span>
     </div>
     <div v-for="r in reminderRows" :key="r.type" class="reminder-block">
-      <div class="reminder-row">
-        <div class="reminder-info">
-          <p class="reminder-title">{{ r.title }}</p>
-          <p class="reminder-sub">{{ r.sub }}</p>
-        </div>
-        <button
-          class="switch"
-          :class="{ on: reminders[r.type].enabled }"
-          role="switch"
-          :aria-checked="reminders[r.type].enabled"
-          @click="toggleReminder(r.type)"
-        >
-          <span class="switch-knob"></span>
-        </button>
-      </div>
+      <ReminderToggle
+        :title="r.title"
+        :sub="r.sub"
+        :enabled="reminders[r.type].enabled"
+        @toggle="toggleReminder(r.type)"
+      />
       <div v-if="reminders[r.type].enabled && r.type !== 'vaccination'" class="reminder-param">
         <ReminderParam
           v-if="r.type === 'feed'"
@@ -226,21 +218,12 @@ onUnmounted(() => {
 
     <!-- 免打扰时段：区间内不发系统通知，页面内提醒条保留 -->
     <div class="reminder-block">
-      <div class="reminder-row">
-        <div class="reminder-info">
-          <p class="reminder-title">{{ t('reminders.quietTitle') }}</p>
-          <p class="reminder-sub">{{ t('reminders.quietSub') }}</p>
-        </div>
-        <button
-          class="switch"
-          :class="{ on: reminders.quiet.enabled }"
-          role="switch"
-          :aria-checked="reminders.quiet.enabled"
-          @click="toggleQuiet"
-        >
-          <span class="switch-knob"></span>
-        </button>
-      </div>
+      <ReminderToggle
+        :title="t('reminders.quietTitle')"
+        :sub="t('reminders.quietSub')"
+        :enabled="reminders.quiet.enabled"
+        @toggle="toggleQuiet"
+      />
       <div v-if="reminders.quiet.enabled" class="reminder-param">
         <ReminderParam
           mode="time"
@@ -327,31 +310,6 @@ onUnmounted(() => {
   background: var(--surface-2);
 }
 
-.reminder-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.reminder-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.reminder-title {
-  font-size: var(--fs-14);
-  font-weight: 700;
-  color: var(--text);
-}
-
-.reminder-sub {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-  margin-top: 3px;
-  line-height: 1.5;
-}
-
 .reminder-block {
   padding: var(--space-1) 0 10px;
 }
@@ -373,40 +331,6 @@ onUnmounted(() => {
   border-radius: var(--radius-sm);
   backdrop-filter: var(--glass-blur-light);
   -webkit-backdrop-filter: var(--glass-blur-light);
-}
-
-.switch {
-  position: relative;
-  width: 48px;
-  height: 28px;
-  min-height: 0; /* 覆盖全局 button 的 min-height:44px，保持开关比例 */
-  border-radius: var(--radius-pill);
-  border: none;
-  background: var(--track-off);
-  transition: background var(--dur-slow) var(--ease-out);
-  flex-shrink: 0;
-  cursor: pointer;
-  padding: 0;
-}
-
-.switch.on {
-  background: var(--primary);
-}
-
-.switch-knob {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform var(--dur-enter) var(--spring);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-}
-
-.switch.on .switch-knob {
-  transform: translateX(20px);
 }
 
 .btn-block {
