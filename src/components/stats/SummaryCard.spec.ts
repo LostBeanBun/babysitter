@@ -10,10 +10,10 @@ import SummaryCard from './SummaryCard.vue'
 
 const { exportReportPng, shareOrDownloadReport, buildRangeInsight, showToast, babyState, growthState } = vi.hoisted(
   () => ({
-    exportReportPng: vi.fn(async (_data: Record<string, unknown>, _filename: string) => {}),
-    shareOrDownloadReport: vi.fn(
-      async (_blob: Blob, _filename: string, _share: { title: string; text: string }) => 'shared' as const,
-    ),
+    exportReportPng: vi.fn<(data: Record<string, unknown>, filename: string) => Promise<void>>(),
+    shareOrDownloadReport: vi.fn<
+      (blob: Blob, filename: string, share: { title: string; text: string }) => Promise<'shared' | 'downloaded'>
+    >(),
     buildRangeInsight: vi.fn(),
     showToast: vi.fn(),
     babyState: {
@@ -139,8 +139,10 @@ beforeEach(() => {
       { key: 'milk', tone: 'steady', change: null, currentDaily: 100, previousDaily: 100 },
     ],
   })
-  exportReportPng.mockClear()
-  shareOrDownloadReport.mockClear()
+  exportReportPng.mockReset()
+  exportReportPng.mockResolvedValue(undefined)
+  shareOrDownloadReport.mockReset()
+  shareOrDownloadReport.mockResolvedValue('shared')
   showToast.mockClear()
 })
 
