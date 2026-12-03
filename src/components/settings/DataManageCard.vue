@@ -18,6 +18,7 @@ import { formatDate } from '@/utils/format'
 import { useBabyStore } from '@/stores/baby'
 import { showToast } from '@/composables/useToast'
 import ConfirmModal from '@/components/settings/ConfirmModal.vue'
+import ReminderToggle from '@/components/settings/ReminderToggle.vue'
 import type { Baby } from '@/types'
 
 const props = defineProps<{ activeBaby: Baby | null }>()
@@ -200,21 +201,12 @@ async function confirmClearAll() {
       {{ lastBackupAt ? t('settings.lastBackup', { date: formatDate(lastBackupAt) }) : t('settings.neverBackup') }}
     </p>
     <div class="reminder-block backup-remind">
-      <div class="reminder-row">
-        <div class="reminder-info">
-          <p class="reminder-title">{{ t('settings.backupRemindTitle') }}</p>
-          <p class="reminder-sub">{{ t('settings.backupRemindSub') }}</p>
-        </div>
-        <button
-          class="switch"
-          :class="{ on: backupRemindEnabled }"
-          role="switch"
-          :aria-checked="backupRemindEnabled"
-          @click="toggleBackupRemind"
-        >
-          <span class="switch-knob"></span>
-        </button>
-      </div>
+      <ReminderToggle
+        :title="t('settings.backupRemindTitle')"
+        :sub="t('settings.backupRemindSub')"
+        :enabled="backupRemindEnabled"
+        @toggle="toggleBackupRemind"
+      />
     </div>
     <button class="btn btn-primary btn-block" @click="handleExportJson">{{ t('settings.exportJson') }}</button>
     <button class="btn btn-outline btn-block" :disabled="jsonBusy" @click="jsonFileRef?.click()">
@@ -268,31 +260,6 @@ async function confirmClearAll() {
   line-height: 1.6;
 }
 
-.reminder-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.reminder-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.reminder-title {
-  font-size: var(--fs-14);
-  font-weight: 700;
-  color: var(--text);
-}
-
-.reminder-sub {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-  margin-top: 3px;
-  line-height: 1.5;
-}
-
 .reminder-block {
   padding: var(--space-1) 0 10px;
 }
@@ -301,40 +268,6 @@ async function confirmClearAll() {
 .backup-remind {
   margin-top: 10px;
   padding: 0;
-}
-
-.switch {
-  position: relative;
-  width: 48px;
-  height: 28px;
-  min-height: 0; /* 覆盖全局 button 的 min-height:44px，保持开关比例 */
-  border-radius: var(--radius-pill);
-  border: none;
-  background: var(--track-off);
-  transition: background var(--dur-slow) var(--ease-out);
-  flex-shrink: 0;
-  cursor: pointer;
-  padding: 0;
-}
-
-.switch.on {
-  background: var(--primary);
-}
-
-.switch-knob {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform var(--dur-enter) var(--spring);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-}
-
-.switch.on .switch-knob {
-  transform: translateX(20px);
 }
 
 .data-counts {
