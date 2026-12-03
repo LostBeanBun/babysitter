@@ -3,10 +3,11 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { EChartsOption } from 'echarts'
 import ChartCard from '@/components/charts/ChartCard.vue'
-import BaseModal from '@/components/common/BaseModal.vue'
+import GrowthConclusionCard, { type GrowthConclusionItem } from '@/components/charts/GrowthConclusionCard.vue'
+import WhoInfoModal from '@/components/charts/WhoInfoModal.vue'
 import { whoData, type WhoField, type WhoPercentileKey } from '@/constants/whoGrowth'
 import { ageInMonths } from '@/utils/age'
-import { estimatePercentile, percentileBand, type PercentileBand } from '@/utils/growthPercentile'
+import { estimatePercentile, percentileBand } from '@/utils/growthPercentile'
 import { useChartTheme } from '@/composables/useChartTheme'
 import { CHART_COLORS } from '@/constants'
 import { startOfDay, addMonths, parseDateOnly } from '@/utils/format'
@@ -268,21 +269,12 @@ const heightSubtitle = computed(() => growthSubtitle('length', heightPoints.valu
 const hcSubtitle = computed(() => growthSubtitle('hc', hcPoints.value))
 
 /** 生长结论：把最新一次测量的百分位翻译成区间文案（不做诊断） */
-interface GrowthConclusion {
-  field: WhoField
-  labelKey: string
-  value: number
-  unit: string
-  percentile: number
-  band: PercentileBand
-}
-
 function conclusionFor(
   field: WhoField,
   points: { ts: number; value: number }[],
   unit: string,
   labelKey: string,
-): GrowthConclusion | null {
+): GrowthConclusionItem | null {
   if (!props.birthDate || points.length === 0) return null
   const last = points[points.length - 1]
   const month = ageInMonths(props.birthDate, last.ts)
@@ -295,7 +287,7 @@ const conclusions = computed(() =>
     conclusionFor('weight', weightPoints.value, 'kg', 'stats.babyWeight'),
     conclusionFor('length', heightPoints.value, 'cm', 'stats.babyHeight'),
     conclusionFor('hc', hcPoints.value, 'cm', 'stats.babyHead'),
-  ].filter((x): x is GrowthConclusion => x !== null),
+  ].filter((x): x is GrowthConclusionItem => x !== null),
 )
 
 </script>
@@ -376,37 +368,13 @@ const conclusions = computed(() =>
         {{ t('stats.growthEmptyBoth') }}
       </div>
 
-      <!-- 生长结论：把最新百分位翻译成可读区间 -->
-      <div v-if="conclusions.length" class="card growth-conclusion">
-        <p class="gc-title">{{ t('stats.growthConclusionTitle') }}</p>
-        <ul class="gc-list">
-          <li v-for="c in conclusions" :key="c.field" class="gc-row">
-            <span class="gc-label">{{ t(c.labelKey) }}</span>
-            <span class="gc-value">{{ c.value.toFixed(1) }}{{ c.unit }}</span>
-            <span class="gc-percentile">P{{ c.percentile }}</span>
-            <span class="gc-band" :class="c.band">{{ t(`stats.bands.${c.band}`) }}</span>
-          </li>
-        </ul>
-        <p class="gc-note">{{ t('stats.growthConclusionNote') }}</p>
-      </div>
+      <GrowthConclusionCard :conclusions="conclusions" />
     </template>
     <div v-else class="card empty-inline">
       {{ t('stats.growthCta', { name: babyName || t('common.baby') }) }}
     </div>
 
-    <BaseModal :show="growthInfoOpen" :title="t('stats.whoInfoTitle')" @close="growthInfoOpen = false">
-      <div class="who-info">
-        <p class="who-intro">{{ t('stats.whoIntro') }}</p>
-        <ul class="who-list">
-          <li><b>P3</b><span>{{ t('stats.whoP3') }}</span></li>
-          <li><b>P15</b><span>{{ t('stats.whoP15') }}</span></li>
-          <li><b>P50</b><span>{{ t('stats.whoP50') }}</span></li>
-          <li><b>P85</b><span>{{ t('stats.whoP85') }}</span></li>
-          <li><b>P97</b><span>{{ t('stats.whoP97') }}</span></li>
-        </ul>
-        <p class="who-range">{{ t('stats.whoRange') }}</p>
-      </div>
-    </BaseModal>
+    <WhoInfoModal :show="growthInfoOpen" @close="growthInfoOpen = false" />
   </div>
 </template>
 
@@ -452,44 +420,6 @@ const conclusions = computed(() =>
   border-color: var(--primary);
 }
 
-.who-info {
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-  line-height: 1.7;
-}
-
-.who-intro {
-  margin-bottom: var(--space-3);
-}
-
-.who-list {
-  display: grid;
-  gap: 8px;
-  margin-bottom: var(--space-3);
-}
-
-.who-list li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.who-list b {
-  flex-shrink: 0;
-  min-width: 40px;
-  color: var(--primary);
-  font-weight: 700;
-  font-size: var(--fs-sm);
-  line-height: 1.8;
-}
-
-.who-range {
-  padding-top: 10px;
-  border-top: 1px dashed var(--border);
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-}
-
 .empty-inline {
   text-align: center;
   padding: var(--space-5) var(--space-3);
@@ -498,81 +428,4 @@ const conclusions = computed(() =>
   line-height: 1.6;
 }
 
-/* ===== 生长结论 ===== */
-.growth-conclusion {
-  padding: 14px;
-}
-
-.gc-title {
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: var(--text);
-  margin-bottom: 10px;
-}
-
-.gc-list {
-  display: grid;
-  gap: 8px;
-}
-
-.gc-row {
-  display: grid;
-  grid-template-columns: 1fr auto auto auto;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  border: 1px solid var(--glass-border);
-}
-
-.gc-label {
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.gc-value {
-  font-size: var(--fs-13);
-  font-weight: 700;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-
-.gc-percentile {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.gc-band {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--primary-soft);
-  color: var(--primary-dark);
-}
-
-.gc-band.low,
-.gc-band.below {
-  background: var(--accent-yellow-soft);
-  color: var(--accent-yellow-dark, #9a6b1f);
-}
-
-.gc-band.high,
-.gc-band.above {
-  background: var(--accent-blue-soft);
-  color: var(--accent-blue-dark, #2f6a8f);
-}
-
-.gc-note {
-  margin-top: 10px;
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-  line-height: 1.6;
-}
 </style>
