@@ -8,13 +8,13 @@ import TodayOverview from '@/components/dashboard/TodayOverview.vue'
 import CarePlanCard from '@/components/dashboard/CarePlanCard.vue'
 import SleepFeedModal from '@/components/dashboard/SleepFeedModal.vue'
 import AnomalyCard from '@/components/dashboard/AnomalyCard.vue'
+import QuickActions from '@/components/dashboard/QuickActions.vue'
 import RecordFormModal from '@/components/common/RecordFormModal.vue'
 import { useRecordModal } from '@/composables/useRecordModal'
-import { KIND_META } from '@/constants'
 import { useNow } from '@/composables/useNow'
 import { KIND_COLORS } from '@/services/timeline'
 import type { TimelineEntry } from '@/services/timeline'
-import type { RecordKind, Vaccination } from '@/types'
+import type { Vaccination } from '@/types'
 import { useVaccinationStore } from '@/stores/vaccination'
 import { formatDate } from '@/utils/format'
 
@@ -36,23 +36,6 @@ const sleepFeedOpen = ref(false)
 
 function openSleepFeed() {
   sleepFeedOpen.value = true
-}
-
-/** 快捷记录按钮（固定顺序；喂养 / 睡眠 / 换尿布已并入今日照护，不再重复展示） */
-const QUICK_KINDS: RecordKind[] = [
-  'pumping',
-  'growth',
-  'solidFood',
-  'medication',
-  'vaccination',
-  'temperature',
-  'milestone',
-]
-
-/** 样式类名与记录类型名有一处出入（pump） */
-function quickCss(kind: RecordKind): string {
-  if (kind === 'pumping') return 'pump'
-  return kind
 }
 
 /** 点击疫苗提醒：打开对应计划记录编辑；记录已被删除时回退为新增 */
@@ -105,18 +88,7 @@ function onEditVaccination(v: Vaccination) {
 
       <!-- 快捷记录 -->
       <p class="section-title">{{ t('dashboard.quickRecord') }}</p>
-      <div class="quick-actions">
-        <button v-for="k in QUICK_KINDS" :key="k" class="quick-btn" :class="quickCss(k)" @click="openAdd(k)">
-          <span class="quick-icon">{{ KIND_META[k].icon }}</span>
-          <span class="quick-label">{{ t(KIND_META[k].labelKey) }}</span>
-        </button>
-      </div>
-
-      <!-- 奶睡一键（与快捷记录同组） -->
-      <button class="btn btn-outline sleep-feed-btn" @click="openSleepFeed">
-        <span class="sf-btn-icon">🍼😴</span>
-        <span>{{ t('dashboard.sleepFeedButton') }}</span>
-      </button>
+      <QuickActions @add="openAdd" @sleep-feed="openSleepFeed" />
 
       <!-- 记录弹窗 -->
       <RecordFormModal
@@ -171,21 +143,6 @@ function onEditVaccination(v: Vaccination) {
   margin-left: var(--space-3);
 }
 
-.sleep-feed-btn {
-  width: 100%;
-  margin-top: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 11px;
-  font-weight: 700;
-}
-
-.sf-btn-icon {
-  font-size: var(--fs-18);
-}
-
 .form-actions {
   display: flex;
   gap: 10px;
@@ -208,103 +165,4 @@ function onEditVaccination(v: Vaccination) {
   }
 }
 
-.quick-actions {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 8px;
-}
-
-/* 小屏下快捷按钮 3×3 网格：按钮更大、触控友好、英文长标签完整显示 */
-@media (max-width: 520px) {
-  .quick-actions {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-  }
-}
-
-/* PC/平板：快捷按钮限宽居中避免拉伸 */
-@media (min-width: 900px) {
-  .quick-actions {
-    margin: 0 auto;
-  }
-}
-
-.quick-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  min-width: 0; /* 允许 grid track 收缩，避免长标签撑破容器 */
-  padding: 10px 6px;
-  border-radius: var(--radius-lg);
-  border: 1px solid transparent;
-  background: transparent;
-  transition:
-    transform var(--dur-slow) var(--spring),
-    background var(--dur-base) var(--ease-out),
-    border-color var(--dur-base) var(--ease-out);
-}
-
-.quick-btn:active {
-  transform: scale(var(--tap-scale));
-  background: var(--surface-2);
-}
-
-.quick-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: var(--radius);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--fs-xl);
-  flex-shrink: 0;
-  line-height: 1;
-  box-shadow: inset 0 0 0 1px var(--glass-inset), var(--shadow-glass);
-  transition: transform var(--dur-slow) var(--spring);
-}
-
-.quick-btn:active .quick-icon {
-  transform: scale(var(--tap-scale));
-}
-
-/* 每种记录类型的图标专属渐变色（浅色容器 + 主题色），暗色下整体降亮 */
-.quick-btn.pump .quick-icon {
-  background: linear-gradient(135deg, rgba(255, 45, 85, 0.26), rgba(255, 45, 85, 0.14));
-}
-
-.quick-btn.growth .quick-icon {
-  background: linear-gradient(135deg, rgba(52, 199, 89, 0.26), rgba(52, 199, 89, 0.14));
-}
-
-.quick-btn.solidFood .quick-icon {
-  background: linear-gradient(135deg, rgba(255, 149, 0, 0.28), rgba(255, 149, 0, 0.16));
-}
-
-.quick-btn.medication .quick-icon {
-  background: linear-gradient(135deg, rgba(255, 45, 85, 0.22), rgba(175, 82, 222, 0.16));
-}
-
-.quick-btn.vaccination .quick-icon {
-  background: linear-gradient(135deg, rgba(0, 122, 255, 0.24), rgba(52, 199, 89, 0.14));
-}
-
-.quick-btn.temperature .quick-icon {
-  background: linear-gradient(135deg, rgba(255, 149, 0, 0.26), rgba(255, 59, 48, 0.14));
-}
-
-.quick-btn.milestone .quick-icon {
-  background: linear-gradient(135deg, rgba(255, 149, 0, 0.24), rgba(255, 214, 10, 0.16));
-}
-
-.quick-label {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text-secondary);
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 </style>
