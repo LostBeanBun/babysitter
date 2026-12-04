@@ -2,6 +2,7 @@
 import { computed, onMounted, onUpdated, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { TimelineEntry } from '@/services/timeline'
+import { startOfDay } from '@/utils/format'
 import TimelineItem from '@/components/timeline/TimelineItem.vue'
 
 const { locale } = useI18n()
@@ -29,8 +30,16 @@ const groupedEntries = computed(() => {
   if (!props.grouped) return null
   const groups = new Map<string, TimelineEntry[]>()
   const localeTag = locale.value.startsWith('zh') ? 'zh-CN' : 'en-US'
+  // Intl 格式化单次约十几微秒，逐条调用在数千条记录上会占满主线程；
+  // 同一天的条目共用一次格式化结果（按自然日缓存，与逐条格式化的输出完全一致）。
+  const dayLabels = new Map<number, string>()
   for (const e of props.entries) {
-    const day = new Date(e.time).toLocaleDateString(localeTag, { month: 'long', day: 'numeric', weekday: 'short' })
+    const dayStart = startOfDay(e.time)
+    let day = dayLabels.get(dayStart)
+    if (day === undefined) {
+      day = new Date(e.time).toLocaleDateString(localeTag, { month: 'long', day: 'numeric', weekday: 'short' })
+      dayLabels.set(dayStart, day)
+    }
     if (!groups.has(day)) groups.set(day, [])
     groups.get(day)!.push(e)
   }

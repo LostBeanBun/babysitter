@@ -4,6 +4,7 @@
  * 通知节流状态持久化在 localStorage，避免刷新页面后重复提醒。
  */
 import type { Baby, Feeding, Medication, Vaccination, DiaperChange, Sleep } from '@/types'
+import { maxBy } from '@/utils/array'
 import { recommendedIntervalMs } from '@/utils/feedingGuide'
 import { startOfDay, durationParts } from '@/utils/format'
 import { MS_PER_HOUR, MS_PER_DAY } from '@/constants'
@@ -265,7 +266,7 @@ export function checkReminders(ctx: ReminderContext): ReminderHit[] {
 
   // 喂奶：距上次喂养超过间隔
   if (cfg.feed.enabled && !isSnoozed('feed', now, babyId) && ctx.feedings.length) {
-    const last = [...ctx.feedings].sort((a, b) => b.startTime - a.startTime)[0]
+    const last = maxBy(ctx.feedings, (f) => f.startTime)!
     const since = now - last.startTime
     const threshold = cfg.feed.intervalHours > 0 ? cfg.feed.intervalHours * MS_PER_HOUR : recommendedIntervalMs(ctx.baby ?? undefined)
     if (since > threshold && now - lastNotified('feed', babyId) > THROTTLE_MS) {
@@ -300,7 +301,7 @@ export function checkReminders(ctx: ReminderContext): ReminderHit[] {
     }
     // 间隔提醒（距上次睡眠超过设置间隔）
     if (cfg.sleep.intervalHours > 0 && ctx.sleeps.length) {
-      const last = [...ctx.sleeps].sort((a, b) => b.startTime - a.startTime)[0]
+      const last = maxBy(ctx.sleeps, (sl) => sl.startTime)!
       const since = now - last.startTime
       if (since > cfg.sleep.intervalHours * MS_PER_HOUR && now - lastNotified('sleep', babyId) > THROTTLE_MS) {
         markNotified('sleep', now, babyId)
@@ -317,7 +318,7 @@ export function checkReminders(ctx: ReminderContext): ReminderHit[] {
 
   // 用药：距最近用药记录超过设置间隔
   if (cfg.medication.enabled && !isSnoozed('medication', now, babyId) && ctx.medications.length) {
-    const last = [...ctx.medications].sort((a, b) => b.time - a.time)[0]
+    const last = maxBy(ctx.medications, (m) => m.time)!
     const since = now - last.time
     if (since > cfg.medication.intervalHours * MS_PER_HOUR && now - lastNotified('medication', babyId) > MED_THROTTLE_MS) {
       markNotified('medication', now, babyId)
@@ -351,7 +352,7 @@ export function checkReminders(ctx: ReminderContext): ReminderHit[] {
 
   // 尿布：距上次更换超过设置间隔
   if (cfg.diaper.enabled && !isSnoozed('diaper', now, babyId) && ctx.diapers.length) {
-    const last = [...ctx.diapers].sort((a, b) => b.time - a.time)[0]
+    const last = maxBy(ctx.diapers, (d) => d.time)!
     const since = now - last.time
     if (since > cfg.diaper.intervalHours * MS_PER_HOUR && now - lastNotified('diaper', babyId) > THROTTLE_MS) {
       markNotified('diaper', now, babyId)

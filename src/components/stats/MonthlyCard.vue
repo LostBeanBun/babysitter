@@ -28,7 +28,13 @@ const monthly = computed(() =>
   buildMonthlyReport(props.datasets, props.growths, month.value, props.now),
 )
 const careInsights = computed(() =>
-  buildCareInsights(props.datasets, month.value.start, month.value.end, props.now),
+  buildCareInsights(
+    props.datasets,
+    month.value.start,
+    month.value.end,
+    props.now,
+    monthly.value.current,
+  ),
 )
 const growthVelocity = computed(() => buildGrowthVelocity(props.growths, props.activeBaby))
 

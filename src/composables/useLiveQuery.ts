@@ -1,5 +1,5 @@
 import { liveQuery, type Observable } from 'dexie'
-import { ref, watch, type Ref } from 'vue'
+import { shallowRef, ref, watch, type Ref } from 'vue'
 
 /**
  * 将 Dexie liveQuery 包装为 Vue 响应式数据。
@@ -10,9 +10,13 @@ import { ref, watch, type Ref } from 'vue'
  * 由 Pinia 管理，因此订阅不随组件卸载而取消（若组件卸载导致取消，
  * 单例 store 不会重新 setup，liveQuery 将永久失效）。需要释放时
  * 可调用返回的 stop() 手动停止。
+ *
+ * 数据本身用 shallowRef：记录只会整表替换（增删改都走 Dexie → liveQuery），
+ * 不存在原地修改某条记录后依赖深层响应式的场景；而深层代理会让每次遍历
+ * （统计分桶、时间轴排序、提醒检查）都走一遍 Proxy 陷阱，实测遍历开销约 10 倍。
  */
 export function useLiveQuery<T>(querier: () => Promise<T>, initialValue: T, deps: Ref<unknown>[] = []) {
-  const data: Ref<T> = ref(initialValue) as Ref<T>
+  const data = shallowRef(initialValue) as Ref<T>
   const error = ref<Error | null>(null)
   const loading = ref(true)
 

@@ -145,4 +145,13 @@ describe('TimelineList', () => {
     expect(headers[0].text()).not.toBe(headers[11].text())
     wrapper.unmount()
   })
+
+  it('同一天只格式化一次日期（按自然日缓存，24 条 → 12 次）', () => {
+    const spy = vi.spyOn(Date.prototype, 'toLocaleDateString')
+    const wrapper = mountList({ entries: makeEntries() })
+    expect(wrapper.findAll('.tl-day')).toHaveLength(12)
+    expect(spy).toHaveBeenCalledTimes(12)
+    spy.mockRestore()
+    wrapper.unmount()
+  })
 })

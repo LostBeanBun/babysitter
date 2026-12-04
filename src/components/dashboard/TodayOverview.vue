@@ -15,6 +15,7 @@ import { exportJsonBackup, getBackupSnoozeUntil, getLastBackupAt, isBackupRemind
 import { showToast } from '@/composables/useToast'
 import { isSnoozed, snoozeReminder, loadReminders } from '@/utils/reminderScheduler'
 import { startOfDay, formatDuration } from '@/utils/format'
+import { maxBy } from '@/utils/array'
 import { MS_PER_DAY, MS_PER_HOUR } from '@/constants'
 import { upcomingVaccinations, vaccineDaysLeft } from '@/services/reminders'
 import { recommendedIntervalMs, recommendedIntervalLabel } from '@/utils/feedingGuide'
@@ -72,10 +73,7 @@ function openAllVaccinations() {
 const activeBaby = computed(() => babyStore.babies.find((b) => b.id === babyStore.activeBabyId))
 /** 提醒配置与稍后状态按宝宝隔离：全部读写都带上当前宝宝 id */
 const activeBabyId = computed(() => babyStore.activeBabyId)
-const lastFeeding = computed(() => {
-  const sorted = [...feedingStore.feedings].sort((a, b) => b.startTime - a.startTime)
-  return sorted[0]
-})
+const lastFeeding = computed(() => maxBy(feedingStore.feedings, (f) => f.startTime))
 const sinceMs = computed(() => {
   if (!lastFeeding.value) return null
   const end = lastFeeding.value.endTime ?? lastFeeding.value.startTime
@@ -106,10 +104,9 @@ function snoozeDiaper() {
 // —— 睡眠提醒条 ——（仅当睡眠提醒开启：就寝时间前 1 小时窗口内 / 距上次睡眠超过设定间隔；正在进行睡眠时不显示）
 const activeTimer = useActiveTimer()
 const sleepReminders = computed(() => loadReminders(activeBabyId.value).sleep)
-const lastSleepStart = computed(() => {
-  const sorted = [...sleepStore.sleeps].sort((a, b) => b.startTime - a.startTime)
-  return sorted[0]?.startTime ?? null
-})
+const lastSleepStart = computed(
+  () => maxBy(sleepStore.sleeps, (s) => s.startTime)?.startTime ?? null,
+)
 const sleepSinceMs = computed(() =>
   lastSleepStart.value == null ? null : props.now - lastSleepStart.value,
 )
@@ -142,10 +139,9 @@ const sleepBannerActive = computed(
 
 // —— 尿布提醒条 ——（阈值与今日照护共用：距上次换尿布超过提醒设置间隔，默认 3 小时，常显）
 const diaperReminders = computed(() => loadReminders(activeBabyId.value).diaper)
-const lastDiaperTime = computed(() => {
-  const sorted = [...diaperStore.diapers].sort((a, b) => b.time - a.time)
-  return sorted[0]?.time ?? null
-})
+const lastDiaperTime = computed(
+  () => maxBy(diaperStore.diapers, (d) => d.time)?.time ?? null,
+)
 const diaperSinceMs = computed(() =>
   lastDiaperTime.value == null ? null : props.now - lastDiaperTime.value,
 )
