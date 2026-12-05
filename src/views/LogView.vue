@@ -21,7 +21,7 @@ import { buildTimelineEntries } from '@/services/timeline'
 import { useRecordModal } from '@/composables/useRecordModal'
 import { useDeleteUndo } from '@/composables/useDeleteUndo'
 import { KIND_META, RECORD_KINDS } from '@/constants'
-import { startOfDay } from '@/utils/format'
+import { dayRange } from '@/utils/format'
 import type { RecordKind } from '@/types'
 import type { TimelineEntry } from '@/services/timeline'
 
@@ -59,12 +59,8 @@ const filter = ref<RecordKind | 'all'>('all')
 
 /** 按日期筛选：null=全部，否则为单日 0 点时间戳 */
 const dateFilter = ref<number | null>(null)
-function matchDate(ts: number): boolean {
-  const d = dateFilter.value
-  if (!d) return true
-  const day = startOfDay(ts)
-  return day === d
-}
+/** 选中日的 [0 点, 次日 0 点) 区间：整表筛选只做区间比较，不再逐条 startOfDay */
+const dateRange = computed(() => (dateFilter.value ? dayRange(dateFilter.value) : null))
 
 /** 删除撤销：过滤待删除记录 */
 const { isPending } = useDeleteUndo()
@@ -118,10 +114,15 @@ function keep<T extends { id?: number }>(items: T[], kind: RecordKind): T[] {
 /** 类型筛选 + 日期筛选 + 待删除过滤 */
 function filtered<T extends { id?: number }>(kind: RecordKind, items: T[], timeOf: (x: T) => number): T[] {
   if (filter.value !== 'all' && filter.value !== kind) return []
-  return keep(
-    items.filter((x) => matchDate(timeOf(x))),
-    kind,
-  )
+  // 区间在循环外取一次，逐条只做两次数值比较（避免每条都读一次 computed）
+  const range = dateRange.value
+  const matched = range
+    ? items.filter((x) => {
+        const ts = timeOf(x)
+        return ts >= range[0] && ts < range[1]
+      })
+    : items
+  return keep(matched, kind)
 }
 
 const entries = computed(() =>
