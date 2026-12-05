@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PumpSide } from '@/types'
@@ -6,11 +6,12 @@ import { PUMP_SIDE_LIST } from '@/constants'
 import { usePumpingStore } from '@/stores/pumping'
 import { useFormErrors } from '@/composables/useFormErrors'
 import { useTimedRecord } from '@/composables/useTimedRecord'
+import { useFormSubmit } from '@/composables/useFormSubmit'
 import ChoiceGrid, { type ChoiceOption } from '@/components/common/ChoiceGrid.vue'
 import TextField from '@/components/common/TextField.vue'
+import TimeRangeFields from '@/components/common/TimeRangeFields.vue'
 import FormNotes from '@/components/common/FormNotes.vue'
 import FormActions from '@/components/common/FormActions.vue'
-import { useFormSubmit } from '@/composables/useFormSubmit'
 
 const { t } = useI18n()
 
@@ -38,17 +39,6 @@ const sideOptions = computed<ChoiceOption[]>(() =>
   PUMP_SIDE_LIST.map((opt) => ({ value: opt.value, icon: opt.icon, label: t(opt.label) })),
 )
 
-/** 可选奶量：合法返回数值，非法标记字段错误返回 undefined */
-function parseAmount(): number | undefined {
-  if (!amount.value) return undefined
-  const amt = Number(amount.value)
-  if (isNaN(amt) || amt <= 0) {
-    err.set('amount', t('pump.invalidAmount'))
-    return undefined
-  }
-  return amt
-}
-
 interface Fields {
   side: PumpSide
   amount?: number
@@ -56,8 +46,14 @@ interface Fields {
 }
 
 function buildFields(): Fields | null {
-  const amt = parseAmount()
-  if (amount.value && amt === undefined) return null
+  let amt: number | undefined
+  if (amount.value) {
+    amt = Number(amount.value)
+    if (isNaN(amt) || amt <= 0) {
+      err.set('amount', t('pump.invalidAmount'))
+      return null
+    }
+  }
   return { side: side.value, amount: amt, notes: notes.value || undefined }
 }
 
@@ -98,8 +94,7 @@ const { startTime, endTime, isRecording, isEditing, durationText, submit } = use
 
 const submitLabel = computed(() => {
   if (isEditing.value) return t('common.saveEdit')
-  if (isRecording.value) return t('pump.endRecord')
-  return t('pump.startRecord')
+  return t(isRecording.value ? 'pump.endRecord' : 'pump.startRecord')
 })
 const { onSubmit } = useFormSubmit(submit)
 </script>
@@ -121,57 +116,18 @@ const { onSubmit } = useFormSubmit(submit)
       :placeholder="t('pump.amountPlaceholder')"
     />
 
-    <div class="time-row">
-      <TextField
-        v-model="startTime"
-        type="datetime-local"
-        step="1"
-        :label="t('pump.startLabel')"
-        :errors="err"
-        error-key="startTime"
-        :placeholder="t('common.selectDateTime')"
-        :disabled="isRecording"
-      />
-      <TextField
-        v-model="endTime"
-        type="datetime-local"
-        step="1"
-        :label="t('pump.endLabel')"
-        :errors="err"
-        error-key="endTime"
-        :placeholder="t('common.selectDateTime')"
-      />
-    </div>
-
-    <p v-if="durationText" class="duration-hint">{{ durationText }}</p>
+    <TimeRangeFields
+      v-model:start-time="startTime"
+      v-model:end-time="endTime"
+      :start-label="t('pump.startLabel')"
+      :end-label="t('pump.endLabel')"
+      :errors="err"
+      :is-recording="isRecording"
+      :duration-text="durationText"
+    />
 
     <FormNotes v-model="notes" :label="t('pump.notesLabel')" :placeholder="t('common.optional')" />
 
-    <FormActions
-      :editing="isEditing"
-      :submit-label="submitLabel"
-      @cancelled="emit('cancelled')"
-    />
+    <FormActions :editing="isEditing" :submit-label="submitLabel" @cancelled="emit('cancelled')" />
   </form>
 </template>
-
-<style scoped>
-.duration-hint {
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-  text-align: center;
-  margin-bottom: var(--space-3);
-}
-
-.time-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px;
-}
-
-@media (max-width: 480px) {
-  .time-row {
-    grid-template-columns: 1fr;
-  }
-}
-</style>

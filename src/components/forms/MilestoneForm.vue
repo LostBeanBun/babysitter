@@ -4,14 +4,12 @@ import { useI18n } from 'vue-i18n'
 import { toDateTimeLocal, fromDateTimeLocal } from '@/utils/format'
 import { useMilestoneStore } from '@/stores/milestone'
 import { MILESTONE_TYPE_LIST } from '@/constants'
-import { useFormErrors } from '@/composables/useFormErrors'
 import { useRecordForm } from '@/composables/useRecordForm'
 import { MILESTONE_GUIDE, milestoneGuideRange } from '@/constants/milestoneGuide'
 import type { MilestoneType } from '@/types'
 import TextField from '@/components/common/TextField.vue'
 import FormNotes from '@/components/common/FormNotes.vue'
 import FormActions from '@/components/common/FormActions.vue'
-import { useFormSubmit } from '@/composables/useFormSubmit'
 
 const { t } = useI18n()
 
@@ -21,31 +19,26 @@ const props = defineProps<{
 const emit = defineEmits<{ saved: []; cancelled: [] }>()
 
 const milestoneStore = useMilestoneStore()
-const err = useFormErrors()
 
 const type = ref<MilestoneType>(props.editing?.type ?? 'roll')
 const time = ref(toDateTimeLocal(props.editing?.time ?? Date.now()))
 const notes = ref(props.editing?.notes ?? '')
 const guideOpen = ref(false)
 
-function validate() {
-  const ts = fromDateTimeLocal(time.value)
-  if (ts == null || isNaN(ts)) {
-    err.set('time', t('milestone.invalidTime'))
-    return null
-  }
-  return { time: ts, type: type.value, notes: notes.value || undefined }
-}
-
-const { submit } = useRecordForm({
-  err,
+const { err, onSubmit } = useRecordForm({
   editing: props.editing,
-  validate,
+  validate: (e) => {
+    const ts = fromDateTimeLocal(time.value)
+    if (ts == null || isNaN(ts)) {
+      e.set('time', t('milestone.invalidTime'))
+      return null
+    }
+    return { time: ts, type: type.value, notes: notes.value || undefined }
+  },
   add: (payload) => milestoneStore.add(payload),
   update: (id, payload) => milestoneStore.update(id, payload),
   onSaved: () => emit('saved'),
 })
-const { onSubmit } = useFormSubmit(submit)
 </script>
 
 <template>

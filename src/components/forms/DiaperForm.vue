@@ -5,14 +5,12 @@ import type { DiaperType, DiaperColor, DiaperAmount } from '@/types'
 import { DIAPER_TYPE_LIST, DIAPER_COLOR_LABELS, DIAPER_COLOR_DOTS, DIAPER_AMOUNT_LABELS } from '@/constants'
 import { toDateTimeLocal, fromDateTimeLocal } from '@/utils/format'
 import { useDiaperStore } from '@/stores/diaper'
-import { useFormErrors } from '@/composables/useFormErrors'
 import { useRecordForm } from '@/composables/useRecordForm'
 import ChoiceGrid, { type ChoiceOption } from '@/components/common/ChoiceGrid.vue'
 import FormField from '@/components/common/FormField.vue'
 import TextField from '@/components/common/TextField.vue'
 import FormNotes from '@/components/common/FormNotes.vue'
 import FormActions from '@/components/common/FormActions.vue'
-import { useFormSubmit } from '@/composables/useFormSubmit'
 
 const { t } = useI18n()
 
@@ -22,7 +20,6 @@ const props = defineProps<{
 const emit = defineEmits<{ saved: []; cancelled: [] }>()
 
 const diaperStore = useDiaperStore()
-const err = useFormErrors()
 
 const type = ref<DiaperType>(props.editing?.type ?? 'wet')
 const color = ref<DiaperColor | ''>(props.editing?.color ?? '')
@@ -34,30 +31,26 @@ const typeOptions = computed<ChoiceOption[]>(() =>
   DIAPER_TYPE_LIST.map((opt) => ({ value: opt.value, icon: opt.icon, label: t(opt.label), color: opt.color })),
 )
 
-function validate() {
-  const ts = fromDateTimeLocal(time.value)
-  if (ts == null) {
-    err.set('time', t('diaper.invalidTime'))
-    return null
-  }
-  return {
-    type: type.value,
-    time: ts,
-    color: color.value || undefined,
-    amount: amount.value || undefined,
-    notes: notes.value || undefined,
-  }
-}
-
-const { submit } = useRecordForm({
-  err,
+const { err, onSubmit } = useRecordForm({
   editing: props.editing,
-  validate,
+  validate: (e) => {
+    const ts = fromDateTimeLocal(time.value)
+    if (ts == null) {
+      e.set('time', t('diaper.invalidTime'))
+      return null
+    }
+    return {
+      type: type.value,
+      time: ts,
+      color: color.value || undefined,
+      amount: amount.value || undefined,
+      notes: notes.value || undefined,
+    }
+  },
   add: (payload) => diaperStore.add(payload),
   update: (id, payload) => diaperStore.update(id, payload),
   onSaved: () => emit('saved'),
 })
-const { onSubmit } = useFormSubmit(submit)
 </script>
 
 <template>
@@ -129,8 +122,7 @@ const { onSubmit } = useFormSubmit(submit)
   background: var(--surface);
   font-size: var(--fs-sm);
   color: var(--text-secondary);
-  transition: background-color var(--dur-slow) var(--spring), border-color var(--dur-slow) var(--spring), color var(--dur-slow) var(--spring),
-    box-shadow var(--dur-slow) var(--spring), transform var(--dur-slow) var(--spring), opacity var(--dur-slow) var(--spring);
+  transition: var(--transition-interactive);
 }
 
 .color-dot-btn.selected {
@@ -158,8 +150,7 @@ const { onSubmit } = useFormSubmit(submit)
   background: var(--surface);
   font-size: var(--fs-13);
   color: var(--text-secondary);
-  transition: background-color var(--dur-slow) var(--spring), border-color var(--dur-slow) var(--spring), color var(--dur-slow) var(--spring),
-    box-shadow var(--dur-slow) var(--spring), transform var(--dur-slow) var(--spring), opacity var(--dur-slow) var(--spring);
+  transition: var(--transition-interactive);
 }
 
 .amount-btn.selected {

@@ -80,8 +80,7 @@ function selectedStyle(opt: ChoiceOption) {
   border-radius: var(--radius-sm);
   border: 1px solid var(--glass-border);
   background: var(--surface);
-  transition: background-color var(--dur-slow) var(--spring), border-color var(--dur-slow) var(--spring), color var(--dur-slow) var(--spring),
-    box-shadow var(--dur-slow) var(--spring), transform var(--dur-slow) var(--spring), opacity var(--dur-slow) var(--spring);
+  transition: var(--transition-interactive);
 }
 
 .choice-btn.selected {

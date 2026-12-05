@@ -110,8 +110,7 @@ function babyAge(b: Baby): string {
   -webkit-backdrop-filter: var(--glass-blur);
   cursor: pointer;
   box-shadow: var(--shadow-glass);
-  transition: background-color var(--dur-slow) var(--spring), border-color var(--dur-slow) var(--spring), color var(--dur-slow) var(--spring),
-    box-shadow var(--dur-slow) var(--spring), transform var(--dur-slow) var(--spring), opacity var(--dur-slow) var(--spring);
+  transition: var(--transition-interactive);
 }
 
 .baby-item:active {

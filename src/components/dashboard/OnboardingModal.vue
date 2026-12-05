@@ -146,8 +146,7 @@ const { onSubmit } = useFormSubmit(onOnboarded)
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background-color var(--dur-slow) var(--spring), border-color var(--dur-slow) var(--spring), color var(--dur-slow) var(--spring),
-    box-shadow var(--dur-slow) var(--spring), transform var(--dur-slow) var(--spring), opacity var(--dur-slow) var(--spring);
+  transition: var(--transition-interactive);
 }
 
 .avatar-option.selected {
@@ -177,8 +176,7 @@ const { onSubmit } = useFormSubmit(onOnboarded)
   align-items: center;
   justify-content: center;
   gap: 6px;
-  transition: background-color var(--dur-slow) var(--spring), border-color var(--dur-slow) var(--spring), color var(--dur-slow) var(--spring),
-    box-shadow var(--dur-slow) var(--spring), transform var(--dur-slow) var(--spring), opacity var(--dur-slow) var(--spring);
+  transition: var(--transition-interactive);
 }
 
 .gender-option.selected {

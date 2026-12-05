@@ -1,13 +1,13 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSleepStore } from '@/stores/sleep'
 import { useFormErrors } from '@/composables/useFormErrors'
 import { useTimedRecord } from '@/composables/useTimedRecord'
-import TextField from '@/components/common/TextField.vue'
+import { useFormSubmit } from '@/composables/useFormSubmit'
+import TimeRangeFields from '@/components/common/TimeRangeFields.vue'
 import FormNotes from '@/components/common/FormNotes.vue'
 import FormActions from '@/components/common/FormActions.vue'
-import { useFormSubmit } from '@/composables/useFormSubmit'
 
 const { t } = useI18n()
 
@@ -18,7 +18,6 @@ const emit = defineEmits<{ saved: []; cancelled: []; startRecord: [] }>()
 
 const sleepStore = useSleepStore()
 const err = useFormErrors()
-
 const notes = ref(props.editing?.notes ?? '')
 
 const { startTime, endTime, isRecording, isEditing, durationText, submit } = useTimedRecord({
@@ -60,65 +59,25 @@ const { startTime, endTime, isRecording, isEditing, durationText, submit } = use
 
 const submitLabel = computed(() => {
   if (isEditing.value) return t('common.saveEdit')
-  if (isRecording.value) return t('sleep.endRecord')
-  return t('sleep.startRecord')
+  return t(isRecording.value ? 'sleep.endRecord' : 'sleep.startRecord')
 })
 const { onSubmit } = useFormSubmit(submit)
 </script>
 
 <template>
   <form ref="root" class="sleep-form" @submit.prevent="onSubmit">
-    <div class="time-row">
-      <TextField
-        v-model="startTime"
-        type="datetime-local"
-        step="1"
-        :label="t('sleep.startLabel')"
-        :errors="err"
-        error-key="startTime"
-        :placeholder="t('common.selectDateTime')"
-        :disabled="isRecording"
-      />
-      <TextField
-        v-model="endTime"
-        type="datetime-local"
-        step="1"
-        :label="t('sleep.endLabel')"
-        :errors="err"
-        error-key="endTime"
-        :placeholder="t('common.selectDateTime')"
-      />
-    </div>
-
-    <p v-if="durationText" class="duration-hint">{{ durationText }}</p>
+    <TimeRangeFields
+      v-model:start-time="startTime"
+      v-model:end-time="endTime"
+      :start-label="t('sleep.startLabel')"
+      :end-label="t('sleep.endLabel')"
+      :errors="err"
+      :is-recording="isRecording"
+      :duration-text="durationText"
+    />
 
     <FormNotes v-model="notes" :label="t('sleep.notesLabel')" :placeholder="t('common.optional')" />
 
-    <FormActions
-      :editing="isEditing"
-      :submit-label="submitLabel"
-      @cancelled="emit('cancelled')"
-    />
+    <FormActions :editing="isEditing" :submit-label="submitLabel" @cancelled="emit('cancelled')" />
   </form>
 </template>
-
-<style scoped>
-.duration-hint {
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-  text-align: center;
-  margin-bottom: var(--space-3);
-}
-
-.time-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px;
-}
-
-@media (max-width: 480px) {
-  .time-row {
-    grid-template-columns: 1fr;
-  }
-}
-</style>

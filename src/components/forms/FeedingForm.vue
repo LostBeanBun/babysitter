@@ -8,6 +8,7 @@ import { useFormErrors } from '@/composables/useFormErrors'
 import { useTimedRecord } from '@/composables/useTimedRecord'
 import ChoiceGrid, { type ChoiceOption } from '@/components/common/ChoiceGrid.vue'
 import TextField from '@/components/common/TextField.vue'
+import TimeRangeFields from '@/components/common/TimeRangeFields.vue'
 import FormNotes from '@/components/common/FormNotes.vue'
 import FormActions from '@/components/common/FormActions.vue'
 import { useFormSubmit } from '@/composables/useFormSubmit'
@@ -169,31 +170,16 @@ const { onSubmit } = useFormSubmit(submit)
       :disabled="isRecording"
     />
 
-    <template v-if="showTimePair">
-      <div class="time-row">
-        <TextField
-          v-model="startTime"
-          type="datetime-local"
-          step="1"
-          :label="t('feed.startLabel')"
-          :errors="err"
-          error-key="startTime"
-          :placeholder="t('common.selectDateTime')"
-          :disabled="isRecording"
-        />
-        <TextField
-          v-model="endTime"
-          type="datetime-local"
-          step="1"
-          :label="t('feed.endLabel')"
-          :errors="err"
-          error-key="endTime"
-          :placeholder="t('common.selectDateTime')"
-        />
-      </div>
-
-      <p v-if="durationText" class="duration-hint">{{ durationText }}</p>
-    </template>
+    <TimeRangeFields
+      v-if="showTimePair"
+      v-model:start-time="startTime"
+      v-model:end-time="endTime"
+      :start-label="t('feed.startLabel')"
+      :end-label="t('feed.endLabel')"
+      :errors="err"
+      :is-recording="isRecording"
+      :duration-text="durationText"
+    />
     <TextField
       v-else
       v-model="startTime"
@@ -237,8 +223,7 @@ const { onSubmit } = useFormSubmit(submit)
   font-weight: 600;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: background-color var(--dur-slow) var(--spring), border-color var(--dur-slow) var(--spring), color var(--dur-slow) var(--spring),
-    box-shadow var(--dur-slow) var(--spring), transform var(--dur-slow) var(--spring), opacity var(--dur-slow) var(--spring);
+  transition: var(--transition-interactive);
 }
 
 .side-btn.selected {
@@ -255,25 +240,6 @@ const { onSubmit } = useFormSubmit(submit)
 .side-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-.duration-hint {
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-  text-align: center;
-  margin-bottom: var(--space-3);
-}
-
-.time-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px;
-}
-
-@media (max-width: 480px) {
-  .time-row {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 375px) {

@@ -13,7 +13,6 @@ import {
   type VaccinePlanCategory,
 } from '@/constants/vaccinePlan'
 import BaseModal from '@/components/common/BaseModal.vue'
-import { useFormErrors } from '@/composables/useFormErrors'
 import { useRecordForm } from '@/composables/useRecordForm'
 import { showToast } from '@/composables/useToast'
 import ChoiceGrid, { type ChoiceOption } from '@/components/common/ChoiceGrid.vue'
@@ -21,7 +20,6 @@ import FormField from '@/components/common/FormField.vue'
 import TextField from '@/components/common/TextField.vue'
 import FormNotes from '@/components/common/FormNotes.vue'
 import FormActions from '@/components/common/FormActions.vue'
-import { useFormSubmit } from '@/composables/useFormSubmit'
 
 const { t } = useI18n()
 
@@ -32,7 +30,6 @@ const emit = defineEmits<{ saved: []; cancelled: [] }>()
 
 const vaccinationStore = useVaccinationStore()
 const babyStore = useBabyStore()
-const err = useFormErrors()
 
 const name = ref(props.editing?.name ?? '')
 const dose = ref(props.editing?.dose ?? '')
@@ -77,34 +74,30 @@ function pickFromPlan(item: VaccinePlanItem) {
   planOpen.value = false
 }
 
-function validate() {
-  if (!name.value.trim()) {
-    err.set('name', t('vaccination.invalidName'))
-    return null
-  }
-  const d = fromDateTimeLocal(date.value + 'T00:00:00')
-  if (d == null || isNaN(d)) {
-    err.set('date', t('vaccination.invalidDate'))
-    return null
-  }
-  return {
-    date: d,
-    name: name.value.trim(),
-    dose: dose.value || undefined,
-    status: status.value,
-    notes: notes.value || undefined,
-  }
-}
-
-const { submit } = useRecordForm({
-  err,
+const { err, onSubmit } = useRecordForm({
   editing: props.editing,
-  validate,
+  validate: (e) => {
+    if (!name.value.trim()) {
+      e.set('name', t('vaccination.invalidName'))
+      return null
+    }
+    const d = fromDateTimeLocal(date.value + 'T00:00:00')
+    if (d == null || isNaN(d)) {
+      e.set('date', t('vaccination.invalidDate'))
+      return null
+    }
+    return {
+      date: d,
+      name: name.value.trim(),
+      dose: dose.value || undefined,
+      status: status.value,
+      notes: notes.value || undefined,
+    }
+  },
   add: (payload) => vaccinationStore.add(payload),
   update: (id, payload) => vaccinationStore.update(id, payload),
   onSaved: () => emit('saved'),
 })
-const { onSubmit } = useFormSubmit(submit)
 </script>
 
 <template>
@@ -229,8 +222,7 @@ const { onSubmit } = useFormSubmit(submit)
   font-size: var(--fs-13);
   font-weight: 600;
   color: var(--text-secondary);
-  transition: background-color var(--dur-slow) var(--spring), border-color var(--dur-slow) var(--spring), color var(--dur-slow) var(--spring),
-    box-shadow var(--dur-slow) var(--spring), transform var(--dur-slow) var(--spring), opacity var(--dur-slow) var(--spring);
+  transition: var(--transition-interactive);
 }
 
 .plan-tab.active {
@@ -257,8 +249,7 @@ const { onSubmit } = useFormSubmit(submit)
   border: 1px solid var(--glass-border);
   background: var(--surface-2);
   text-align: left;
-  transition: background-color var(--dur-slow) var(--spring), border-color var(--dur-slow) var(--spring), color var(--dur-slow) var(--spring),
-    box-shadow var(--dur-slow) var(--spring), transform var(--dur-slow) var(--spring), opacity var(--dur-slow) var(--spring);
+  transition: var(--transition-interactive);
 }
 
 .plan-item:not(.disabled):active {

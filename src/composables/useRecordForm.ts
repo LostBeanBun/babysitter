@@ -1,10 +1,11 @@
-import type { FormErrors } from './useFormErrors'
+import { useFormErrors, type FormErrors } from './useFormErrors'
+import { useFormSubmit } from './useFormSubmit'
 
 export interface RecordFormOptions<TPayload> {
-  err: FormErrors
+  err?: FormErrors
   editing?: { id: number } | undefined
   /** 校验并构建提交数据；失败时返回 null（内部需先 err.set 标记错误） */
-  validate: () => TPayload | null
+  validate: (err: FormErrors) => TPayload | null
   add: (payload: TPayload) => Promise<unknown>
   update: (id: number, payload: TPayload) => Promise<unknown>
   onSaved: () => void
@@ -15,9 +16,11 @@ export interface RecordFormOptions<TPayload> {
  * clearAll → validate（失败即停） → 按编辑态 update/add → onSaved。
  */
 export function useRecordForm<TPayload>(opts: RecordFormOptions<TPayload>) {
+  const err = opts.err ?? useFormErrors()
+
   async function submit(): Promise<void> {
-    opts.err.clearAll()
-    const payload = opts.validate()
+    err.clearAll()
+    const payload = opts.validate(err)
     if (payload === null) return
     if (opts.editing) {
       await opts.update(opts.editing.id, payload)
@@ -27,5 +30,7 @@ export function useRecordForm<TPayload>(opts: RecordFormOptions<TPayload>) {
     opts.onSaved()
   }
 
-  return { submit }
+  const { onSubmit } = useFormSubmit(submit)
+
+  return { err, submit, onSubmit }
 }

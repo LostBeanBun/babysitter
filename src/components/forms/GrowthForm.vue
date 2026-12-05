@@ -3,12 +3,10 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toDateTimeLocal, fromDateTimeLocal } from '@/utils/format'
 import { useGrowthStore } from '@/stores/growth'
-import { useFormErrors } from '@/composables/useFormErrors'
 import { useRecordForm } from '@/composables/useRecordForm'
 import TextField from '@/components/common/TextField.vue'
 import FormNotes from '@/components/common/FormNotes.vue'
 import FormActions from '@/components/common/FormActions.vue'
-import { useFormSubmit } from '@/composables/useFormSubmit'
 
 const { t } = useI18n()
 
@@ -25,7 +23,6 @@ const props = defineProps<{
 const emit = defineEmits<{ saved: []; cancelled: [] }>()
 
 const growthStore = useGrowthStore()
-const err = useFormErrors()
 
 const date = ref(toDateTimeLocal(props.editing?.date ?? Date.now()).slice(0, 10))
 const weight = ref<string>(props.editing?.weight != null ? String(props.editing.weight) : '')
@@ -35,43 +32,39 @@ const headCircumference = ref<string>(
 )
 const notes = ref(props.editing?.notes ?? '')
 
-function validate() {
-  const d = fromDateTimeLocal(date.value + 'T00:00:00')
-  if (d == null || isNaN(d)) {
-    err.set('date', t('growth.invalidDate'))
-    return null
-  }
-  const w = weight.value ? Number(weight.value) : undefined
-  const h = height.value ? Number(height.value) : undefined
-  const hc = headCircumference.value ? Number(headCircumference.value) : undefined
-  if (w !== undefined && (isNaN(w) || w <= 0)) {
-    err.set('weight', t('growth.invalidWeight'))
-    return null
-  }
-  if (h !== undefined && (isNaN(h) || h <= 0)) {
-    err.set('height', t('growth.invalidHeight'))
-    return null
-  }
-  if (hc !== undefined && (isNaN(hc) || hc <= 0)) {
-    err.set('head', t('growth.invalidHead'))
-    return null
-  }
-  if (w === undefined && h === undefined && hc === undefined) {
-    err.formError.value = t('growth.invalidEmpty')
-    return null
-  }
-  return { date: d, weight: w, height: h, headCircumference: hc, notes: notes.value || undefined }
-}
-
-const { submit } = useRecordForm({
-  err,
+const { err, onSubmit } = useRecordForm({
   editing: props.editing,
-  validate,
+  validate: (e) => {
+    const d = fromDateTimeLocal(date.value + 'T00:00:00')
+    if (d == null || isNaN(d)) {
+      e.set('date', t('growth.invalidDate'))
+      return null
+    }
+    const w = weight.value ? Number(weight.value) : undefined
+    const h = height.value ? Number(height.value) : undefined
+    const hc = headCircumference.value ? Number(headCircumference.value) : undefined
+    if (w !== undefined && (isNaN(w) || w <= 0)) {
+      e.set('weight', t('growth.invalidWeight'))
+      return null
+    }
+    if (h !== undefined && (isNaN(h) || h <= 0)) {
+      e.set('height', t('growth.invalidHeight'))
+      return null
+    }
+    if (hc !== undefined && (isNaN(hc) || hc <= 0)) {
+      e.set('head', t('growth.invalidHead'))
+      return null
+    }
+    if (w === undefined && h === undefined && hc === undefined) {
+      e.formError.value = t('growth.invalidEmpty')
+      return null
+    }
+    return { date: d, weight: w, height: h, headCircumference: hc, notes: notes.value || undefined }
+  },
   add: (payload) => growthStore.add(payload),
   update: (id, payload) => growthStore.update(id, payload),
   onSaved: () => emit('saved'),
 })
-const { onSubmit } = useFormSubmit(submit)
 </script>
 
 <template>

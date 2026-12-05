@@ -122,6 +122,13 @@
   --dur-enter: 0.35s; /* 弹层、Toast 入场 */
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-interactive:
+    background-color var(--dur-slow) var(--spring),
+    border-color var(--dur-slow) var(--spring),
+    color var(--dur-slow) var(--spring),
+    box-shadow var(--dur-slow) var(--spring),
+    transform var(--dur-slow) var(--spring),
+    opacity var(--dur-slow) var(--spring);
 
   /* ===== z-index 阶梯（禁止裸写 z-index）===== */
   --z-base: 1; /* 组件内局部堆叠（如记录页日期标签盖过时间轴线） */
@@ -565,6 +572,25 @@ select.form-input:focus {
 .form-textarea {
   resize: vertical;
   min-height: 56px;
+}
+
+.time-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 480px) {
+  .time-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.duration-hint {
+  font-size: var(--fs-13);
+  color: var(--text-secondary);
+  text-align: center;
+  margin-bottom: var(--space-3);
 }
 
 /* —— 表单校验错误态 —— */

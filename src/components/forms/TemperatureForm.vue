@@ -5,13 +5,11 @@ import type { TemperatureMethod } from '@/types'
 import { TEMP_METHOD_LIST } from '@/constants'
 import { toDateTimeLocal, fromDateTimeLocal } from '@/utils/format'
 import { useTemperatureStore } from '@/stores/temperature'
-import { useFormErrors } from '@/composables/useFormErrors'
 import { useRecordForm } from '@/composables/useRecordForm'
 import ChoiceGrid, { type ChoiceOption } from '@/components/common/ChoiceGrid.vue'
 import TextField from '@/components/common/TextField.vue'
 import FormNotes from '@/components/common/FormNotes.vue'
 import FormActions from '@/components/common/FormActions.vue'
-import { useFormSubmit } from '@/composables/useFormSubmit'
 
 const { t } = useI18n()
 
@@ -21,7 +19,6 @@ const props = defineProps<{
 const emit = defineEmits<{ saved: []; cancelled: [] }>()
 
 const temperatureStore = useTemperatureStore()
-const err = useFormErrors()
 
 const value = ref<string>(props.editing?.value != null ? String(props.editing.value) : '')
 const method = ref<TemperatureMethod | ''>(props.editing?.method ?? '')
@@ -32,34 +29,30 @@ const methodOptions = computed<ChoiceOption[]>(() =>
   TEMP_METHOD_LIST.map((opt) => ({ value: opt.value, icon: opt.icon, label: t(opt.label) })),
 )
 
-function validate() {
-  const v = Number(value.value)
-  if (value.value === '' || isNaN(v) || v < 35 || v > 43) {
-    err.set('value', t('temperature.invalidValue'))
-    return null
-  }
-  const ts = fromDateTimeLocal(time.value)
-  if (ts == null || isNaN(ts)) {
-    err.set('time', t('temperature.invalidTime'))
-    return null
-  }
-  return {
-    time: ts,
-    value: v,
-    method: method.value || undefined,
-    notes: notes.value || undefined,
-  }
-}
-
-const { submit } = useRecordForm({
-  err,
+const { err, onSubmit } = useRecordForm({
   editing: props.editing,
-  validate,
+  validate: (e) => {
+    const v = Number(value.value)
+    if (value.value === '' || isNaN(v) || v < 35 || v > 43) {
+      e.set('value', t('temperature.invalidValue'))
+      return null
+    }
+    const ts = fromDateTimeLocal(time.value)
+    if (ts == null || isNaN(ts)) {
+      e.set('time', t('temperature.invalidTime'))
+      return null
+    }
+    return {
+      time: ts,
+      value: v,
+      method: method.value || undefined,
+      notes: notes.value || undefined,
+    }
+  },
   add: (payload) => temperatureStore.add(payload),
   update: (id, payload) => temperatureStore.update(id, payload),
   onSaved: () => emit('saved'),
 })
-const { onSubmit } = useFormSubmit(submit)
 </script>
 
 <template>

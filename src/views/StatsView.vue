@@ -241,8 +241,7 @@ const activeBaby = computed(() => babyStore.babies.find((b) => b.id === babyStor
   font-size: var(--fs-13);
   font-weight: 600;
   color: var(--text-secondary);
-  transition: background-color var(--dur-slow) var(--spring), border-color var(--dur-slow) var(--spring), color var(--dur-slow) var(--spring),
-    box-shadow var(--dur-slow) var(--spring), transform var(--dur-slow) var(--spring), opacity var(--dur-slow) var(--spring);
+  transition: var(--transition-interactive);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
