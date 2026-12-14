@@ -5,7 +5,7 @@
  * 两个窗口都取「完整自然日」，避免今天还没过完就被误判成骤降。
  */
 import type { DiaperChange, Feeding, Sleep, Temperature } from '@/types'
-import { MS_PER_DAY, MS_PER_HOUR } from '@/constants'
+import { MS_PER_HOUR } from '@/constants'
 import { startOfDay } from '@/utils/format'
 import { readDstEnabled } from '@/utils/dst'
 import { shiftDays } from '@/services/stats'
