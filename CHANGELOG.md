@@ -3,6 +3,15 @@
 版本号唯一来源为 `package.json`（两端仓库保持同值），每次改动都必须升版并在此登记。
 规则：`major` 不兼容变更 · `minor` 新功能 · `patch` 修复与内部调整。
 
+## [1.16.44] - 2026-12-14
+
+### 修复
+
+- 修复统计页 `buildDailySeries` 末日边界使用 `+ MS_PER_DAY` 在夏令时 25h 回拨日落回当天零点、导致当日睡眠时长被清零的问题（改用 `dayRange` 取次日零点）
+- 修复 `RANGE_PRESETS`（`today` / `Nd` / `all`）及 `StatsView` 范围起止在夏令时切换日用 `± MS_PER_DAY` 偏移的问题（改用 `dayRange` 与 `shiftDays`）
+- `buildDailySeries` 跳过完全落在统计区间之外的睡眠记录，避免无效桶扫描
+- 补充 `stats.dst.spec.ts` 回拨日末日睡眠与预设区间回归用例
+
 ## [1.16.43] - 2026-12-05
 
 ### 变更

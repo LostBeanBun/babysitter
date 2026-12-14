@@ -21,13 +21,13 @@ import {
   sumDays,
   compareRanges,
   earliestRecordStart,
+  shiftDays,
   RANGE_PRESETS,
   type DayAggregate,
   type ComparisonResult,
   type RecordDatasets,
 } from '@/services/stats'
-import { MS_PER_DAY } from '@/constants'
-import { startOfDay } from '@/utils/format'
+import { dayRange, startOfDay } from '@/utils/format'
 import { useNow } from '@/composables/useNow'
 
 const babyStore = useBabyStore()
@@ -69,11 +69,11 @@ const allDataStart = computed<number | null>(() => {
 })
 
 const rangeStart = computed(() => {
-  if (rangeKey.value === 'all') return allDataStart.value ?? startOfDay(now.value) - 30 * MS_PER_DAY
+  if (rangeKey.value === 'all') return allDataStart.value ?? shiftDays(startOfDay(now.value), -30)
   return range.value.getRange(now.value)[0]
 })
 const rangeEnd = computed(() => {
-  if (rangeKey.value === 'all') return startOfDay(now.value) + MS_PER_DAY
+  if (rangeKey.value === 'all') return dayRange(startOfDay(now.value))[1]
   return range.value.getRange(now.value)[1]
 })
 

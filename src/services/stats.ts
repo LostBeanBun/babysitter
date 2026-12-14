@@ -1,7 +1,7 @@
 import type { Feeding, DiaperChange, Pumping, Sleep, SolidFood, Medication, Temperature } from '@/types'
-import { startOfDay, startOfMonth, endOfMonth, formatDate } from '@/utils/format'
+import { startOfDay, dayRange, startOfMonth, endOfMonth, formatDate } from '@/utils/format'
 import { overlapMs, endOf } from '@/utils/interval'
-import { MS_PER_DAY, MS_PER_HOUR } from '@/constants'
+import { MS_PER_HOUR } from '@/constants'
 
 /** 统计用的记录数据集 */
 export interface RecordDatasets {
@@ -177,18 +177,24 @@ export function buildDailySeries(
   for (const d of days) dayMap.set(d.dayStart, d)
 
   // 睡眠可能跨天：按与每日窗口的重叠时长分摊（未结束的按 now 截断）
-  const dayEnds = days.map((d, i) => days[i + 1]?.dayStart ?? startOfDay(d.dayStart + MS_PER_DAY))
-  // 按起止日直接定位重叠的桶区间，避免 O(睡眠数 × 天数) 的全量扫描
-  const dayIndex = new Map(days.map((d, i) => [d.dayStart, i]))
-  for (const s of ds.sleeps) {
-    const sleepEnd = endOf(s.startTime, s.endTime, s.duration, now)
-    if (sleepEnd <= s.startTime) continue
-    const fromIdx = dayIndex.get(startOfDay(s.startTime)) ?? 0
-    const toIdx = dayIndex.get(startOfDay(sleepEnd)) ?? days.length - 1
-    for (let i = fromIdx; i <= toIdx && i < days.length; i++) {
-      if (dayEnds[i] <= s.startTime) continue
-      if (days[i].dayStart >= sleepEnd) break
-      days[i].sleepMs += overlapMs(s.startTime, sleepEnd, days[i].dayStart, dayEnds[i], now)
+  if (days.length > 0) {
+    // 末日用 dayRange 取次日零点：+MS_PER_DAY 在 25h 回拨日仍落当天，会导致 dayEnds === dayStart 吞掉当日睡眠
+    const dayEnds = days.map((d, i) => days[i + 1]?.dayStart ?? dayRange(d.dayStart)[1])
+    const rangeFirst = days[0].dayStart
+    const rangeLastEnd = dayEnds[days.length - 1]
+    // 按起止日直接定位重叠的桶区间，避免 O(睡眠数 × 天数) 的全量扫描
+    const dayIndex = new Map(days.map((d, i) => [d.dayStart, i]))
+    for (const s of ds.sleeps) {
+      const sleepEnd = endOf(s.startTime, s.endTime, s.duration, now)
+      if (sleepEnd <= s.startTime) continue
+      if (sleepEnd <= rangeFirst || s.startTime >= rangeLastEnd) continue
+      const fromIdx = dayIndex.get(startOfDay(s.startTime)) ?? 0
+      const toIdx = dayIndex.get(startOfDay(sleepEnd)) ?? days.length - 1
+      for (let i = fromIdx; i <= toIdx && i < days.length; i++) {
+        if (dayEnds[i] <= s.startTime) continue
+        if (days[i].dayStart >= sleepEnd) break
+        days[i].sleepMs += overlapMs(s.startTime, sleepEnd, days[i].dayStart, dayEnds[i], now)
+      }
     }
   }
 
@@ -337,6 +343,13 @@ export interface RangePreset {
   getRange: (now: number) => [number, number]
 }
 
+/** 按本地自然日偏移（避免夏令时 23h/25h 天用 ±MS_PER_DAY 偏出零点） */
+export function shiftDays(dayStart: number, deltaDays: number): number {
+  const d = new Date(dayStart)
+  d.setDate(d.getDate() + deltaDays)
+  return d.getTime()
+}
+
 /** 最近 n 天（含今天）预设 */
 function daysPreset(n: number, label: string): RangePreset {
   return {
@@ -344,7 +357,7 @@ function daysPreset(n: number, label: string): RangePreset {
     label,
     getRange: (now) => {
       const todayStart = startOfDay(now)
-      return [todayStart - (n - 1) * MS_PER_DAY, todayStart + MS_PER_DAY]
+      return [shiftDays(todayStart, -(n - 1)), dayRange(todayStart)[1]]
     },
   }
 }
@@ -353,10 +366,7 @@ export const RANGE_PRESETS: RangePreset[] = [
   {
     key: 'today',
     label: 'stats.periods.today',
-    getRange: (now) => {
-      const s = startOfDay(now)
-      return [s, s + MS_PER_DAY]
-    },
+    getRange: (now) => dayRange(startOfDay(now)),
   },
   daysPreset(7, 'stats.periods.week7'),
   daysPreset(14, 'stats.periods.week14'),
@@ -370,6 +380,6 @@ export const RANGE_PRESETS: RangePreset[] = [
     key: 'all',
     label: 'stats.periods.all',
     // 实际起点由视图按数据集最早记录钳制（earliestRecordStart），此处仅为占位
-    getRange: (now) => [0, startOfDay(now) + MS_PER_DAY],
+    getRange: (now) => [0, dayRange(startOfDay(now))[1]],
   },
 ]
