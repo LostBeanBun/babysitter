@@ -8,6 +8,8 @@ import ShareCard from '@/components/settings/ShareCard.vue'
 import AboutCard from '@/components/settings/AboutCard.vue'
 import DataManageCard from '@/components/settings/DataManageCard.vue'
 import ReminderCard from '@/components/settings/ReminderCard.vue'
+import ReminderToggle from '@/components/settings/ReminderToggle.vue'
+import { dstEnabled, toggleDstEnabled } from '@/composables/useDst'
 
 const babyStore = useBabyStore()
 const { t } = useI18n()
@@ -26,6 +28,17 @@ const activeBaby = computed(() => babyStore.babies.find((b) => b.id === babyStor
     <!-- 提醒设置 -->
     <p class="section-title">{{ t('settings.reminderSectionTitle') }}</p>
     <ReminderCard :active-baby="activeBaby ?? null" />
+
+    <!-- 偏好设置 -->
+    <p class="section-title">{{ t('settings.preferences') }}</p>
+    <div class="card dst-card">
+      <ReminderToggle
+        :title="t('settings.dstTitle')"
+        :sub="t('settings.dstSub')"
+        :enabled="dstEnabled"
+        @toggle="toggleDstEnabled"
+      />
+    </div>
 
     <!-- 分享给朋友 -->
     <p class="section-title">{{ t('settings.shareSection') }}</p>

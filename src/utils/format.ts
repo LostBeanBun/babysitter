@@ -1,6 +1,7 @@
 /** 通用工具函数 */
 import { serviceT } from '@/i18n/service'
-import { MS_PER_HOUR } from '@/constants'
+import { MS_PER_DAY, MS_PER_HOUR } from '@/constants'
+import { readDstEnabled } from '@/utils/dst'
 
 /** 补零 */
 export function pad2(n: number): string {
@@ -36,11 +37,11 @@ export function startOfDay(ts: number): number {
  * 以 dayStart（当天 0 点）开始的自然日区间 [start, end)，end 为次日 0 点。
  *
  * 判断「某条记录是否属于这一天」时用区间比较，避免逐条调用 startOfDay：
- * 筛选十万级记录时能省掉等量的 Date 分配。+25h 必定落在次日，
- * 因此夏令时的 23h / 25h 天也能取到正确的次日零点。
+ * 筛选十万级记录时能省掉等量的 Date 分配。启用冬夏令时适配时用 +25h 取次日零点，
+ * 使 23h / 25h 切换日也能取到正确的次日零点；关闭时按固定 24h 计算。
  */
-export function dayRange(dayStart: number): [number, number] {
-  return [dayStart, startOfDay(dayStart + 25 * MS_PER_HOUR)]
+export function dayRange(dayStart: number, dst: boolean = readDstEnabled()): [number, number] {
+  return [dayStart, dst ? startOfDay(dayStart + 25 * MS_PER_HOUR) : dayStart + MS_PER_DAY]
 }
 
 /** 当月 1 日 0 点时间戳 */

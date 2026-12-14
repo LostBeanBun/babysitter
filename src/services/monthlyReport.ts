@@ -20,6 +20,7 @@ import { MS_PER_DAY } from '@/constants'
 import { estimatePercentile } from '@/utils/growthPercentile'
 import { whoData, type WhoField } from '@/constants/whoGrowth'
 import { ageInMonths } from '@/utils/age'
+import { readDstEnabled } from '@/utils/dst'
 
 /** 自然月范围：end 为下月 1 日 0 点（不含） */
 export interface MonthRange {
@@ -75,10 +76,11 @@ export function buildMonthlyReport(
   growths: GrowthRecord[],
   range: MonthRange,
   now: number,
+  dst: boolean = readDstEnabled(),
 ): MonthlyReport {
   const previousRange = monthRange(range.start, -1)
   // 一次分桶覆盖两个月，再按自然月边界切分求和：避免把同一批记录扫两遍
-  const allDays = buildDailySeries(ds, previousRange.start, range.end, now)
+  const allDays = buildDailySeries(ds, previousRange.start, range.end, now, dst)
   const currentDays: DayAggregate[] = []
   const previousDays: DayAggregate[] = []
   for (const d of allDays) {
@@ -166,8 +168,9 @@ export function buildCareInsights(
   now: number,
   /** 已计算过的同区间聚合（月报与洞察共用，避免重复分桶） */
   precomputed?: RangeAggregate,
+  dst: boolean = readDstEnabled(),
 ): CareInsights {
-  const agg = precomputed ?? aggregateRange(ds, start, end, now)
+  const agg = precomputed ?? aggregateRange(ds, start, end, now, dst)
   const days = Math.max(1, agg.dayCount)
   const inRange = (t: number) => t >= start && t < end
 

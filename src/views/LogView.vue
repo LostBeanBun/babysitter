@@ -22,6 +22,7 @@ import { useRecordModal } from '@/composables/useRecordModal'
 import { useDeleteUndo } from '@/composables/useDeleteUndo'
 import { KIND_META, RECORD_KINDS } from '@/constants'
 import { dayRange } from '@/utils/format'
+import { dstEnabled } from '@/composables/useDst'
 import type { RecordKind } from '@/types'
 import type { TimelineEntry } from '@/services/timeline'
 
@@ -60,7 +61,7 @@ const filter = ref<RecordKind | 'all'>('all')
 /** 按日期筛选：null=全部，否则为单日 0 点时间戳 */
 const dateFilter = ref<number | null>(null)
 /** 选中日的 [0 点, 次日 0 点) 区间：整表筛选只做区间比较，不再逐条 startOfDay */
-const dateRange = computed(() => (dateFilter.value ? dayRange(dateFilter.value) : null))
+const dateRange = computed(() => (dateFilter.value ? dayRange(dateFilter.value, dstEnabled.value) : null))
 
 /** 删除撤销：过滤待删除记录 */
 const { isPending } = useDeleteUndo()

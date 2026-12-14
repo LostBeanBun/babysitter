@@ -3,6 +3,14 @@
 版本号唯一来源为 `package.json`（两端仓库保持同值），每次改动都必须升版并在此登记。
 规则：`major` 不兼容变更 · `minor` 新功能 · `patch` 修复与内部调整。
 
+## [1.16.45] - 2026-12-14
+
+### 变更
+
+- 设置页「偏好设置」新增「冬夏令时适配」开关，默认关闭（关闭时按固定 24h 分桶与偏移，开启后按本地自然日处理 23/25 小时切换日）
+- 新增 `src/utils/dst.ts` 与 `src/composables/useDst.ts` 管理冬夏令时适配开关
+- 统计页（`StatsView`、`SummaryCard`、`MonthlyCard`、`stats`、`insights`、`monthlyReport`）、首页今日统计与异常提示（`CarePlanCard`、`AnomalyCard`、`anomalies`）及记录页日筛选（`LogView`）全部统一按该开关计算与展示
+
 ## [1.16.44] - 2026-12-14
 
 ### 修复

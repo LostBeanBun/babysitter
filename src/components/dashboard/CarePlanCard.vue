@@ -15,8 +15,9 @@ import { buildCarePlan } from '@/services/carePlan'
 import { buildHandoffSummary, formatHandoffText } from '@/services/handoff'
 import { computeTodayStats } from '@/services/todayStats'
 import { dailyGuide } from '@/utils/dailyGuides'
-import { startOfDay } from '@/utils/format'
-import { MS_PER_DAY, MS_PER_HOUR } from '@/constants'
+import { dayRange, startOfDay } from '@/utils/format'
+import { MS_PER_HOUR } from '@/constants'
+import { dstEnabled } from '@/composables/useDst'
 import { loadReminders } from '@/utils/reminderScheduler'
 import HandoffModal from '@/components/dashboard/HandoffModal.vue'
 import CarePlanRows from '@/components/dashboard/CarePlanRows.vue'
@@ -53,7 +54,7 @@ const temperatures = computed(() => keep(temperatureStore.temperatures, 'tempera
 
 const todayStart = computed(() => startOfDay(props.now))
 /** 当日结束（不含）：次日 0 点 */
-const todayEnd = computed(() => todayStart.value + MS_PER_DAY)
+const todayEnd = computed(() => dayRange(todayStart.value, dstEnabled.value)[1])
 
 /** 今日汇总：奶量 / 喂养次数 / 吸奶 / 母乳库存 / 睡眠 / 尿布（按当日边界裁剪） */
 const stats = computed(() =>

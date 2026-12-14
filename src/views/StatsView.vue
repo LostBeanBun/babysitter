@@ -29,6 +29,7 @@ import {
 } from '@/services/stats'
 import { dayRange, startOfDay } from '@/utils/format'
 import { useNow } from '@/composables/useNow'
+import { dstEnabled } from '@/composables/useDst'
 
 const babyStore = useBabyStore()
 const feedingStore = useFeedingStore()
@@ -69,24 +70,28 @@ const allDataStart = computed<number | null>(() => {
 })
 
 const rangeStart = computed(() => {
-  if (rangeKey.value === 'all') return allDataStart.value ?? shiftDays(startOfDay(now.value), -30)
-  return range.value.getRange(now.value)[0]
+  if (rangeKey.value === 'all') return allDataStart.value ?? shiftDays(startOfDay(now.value), -30, dstEnabled.value)
+  return range.value.getRange(now.value, dstEnabled.value)[0]
 })
 const rangeEnd = computed(() => {
-  if (rangeKey.value === 'all') return dayRange(startOfDay(now.value))[1]
-  return range.value.getRange(now.value)[1]
+  if (rangeKey.value === 'all') return dayRange(startOfDay(now.value), dstEnabled.value)[1]
+  return range.value.getRange(now.value, dstEnabled.value)[1]
 })
 
 // 每日序列（趋势图数据）
 const days = computed<DayAggregate[]>(() =>
-  buildDailySeries(datasets.value, rangeStart.value, rangeEnd.value, now.value),
+  buildDailySeries(datasets.value, rangeStart.value, rangeEnd.value, now.value, dstEnabled.value),
 )
 
 // 当前区间 vs 上一等长区间（对比）
-const previousStart = computed(() => rangeStart.value - (rangeEnd.value - rangeStart.value))
+const previousStart = computed(() =>
+  dstEnabled.value && days.value.length > 0
+    ? shiftDays(rangeStart.value, -days.value.length, true)
+    : rangeStart.value - (rangeEnd.value - rangeStart.value),
+)
 const currentAgg = computed(() => sumDays(days.value))
 const previousAgg = computed(() =>
-  aggregateRange(datasets.value, previousStart.value, rangeStart.value, now.value),
+  aggregateRange(datasets.value, previousStart.value, rangeStart.value, now.value, dstEnabled.value),
 )
 const comparisons = computed<ComparisonResult[]>(() => compareRanges(currentAgg.value, previousAgg.value))
 

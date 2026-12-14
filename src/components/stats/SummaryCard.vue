@@ -10,6 +10,7 @@ import { useGrowthStore } from '@/stores/growth'
 import { buildRangeInsight, type InsightItem } from '@/services/insights'
 import type { RangeAggregate, RecordDatasets } from '@/services/stats'
 import { formatDuration, formatAmount } from '@/utils/format'
+import { dstEnabled } from '@/composables/useDst'
 
 const props = defineProps<{
   datasets: RecordDatasets
@@ -101,7 +102,7 @@ const summaryItems = computed(() => {
 const insight = computed(() =>
   props.rangeKey === 'all'
     ? null
-    : buildRangeInsight(props.datasets, props.rangeStart, props.rangeEnd, props.now),
+    : buildRangeInsight(props.datasets, props.rangeStart, props.rangeEnd, props.now, dstEnabled.value),
 )
 
 function insightText(item: InsightItem): string {

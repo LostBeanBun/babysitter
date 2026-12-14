@@ -9,6 +9,7 @@ import { useTemperatureStore } from '@/stores/temperature'
 import { useDeleteUndo } from '@/composables/useDeleteUndo'
 import { buildAnomalyHints, type AnomalyHint } from '@/services/anomalies'
 import { formatDuration } from '@/utils/format'
+import { dstEnabled } from '@/composables/useDst'
 
 /** 值得留意：近 3 天与前 7 天的记录对比 + 近 24 小时体温（描述性提示，无数据时整卡隐藏） */
 const props = defineProps<{ now: number }>()
@@ -32,6 +33,7 @@ const hints = computed(() =>
     diapers: keep(diaperStore.diapers, 'diaper'),
     sleeps: keep(sleepStore.sleeps, 'sleep'),
     temperatures: keep(temperatureStore.temperatures, 'temperature'),
+    dst: dstEnabled.value,
   }),
 )
 

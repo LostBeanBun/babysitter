@@ -7,6 +7,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { buildDailySeries, earliestRecordStart, RANGE_PRESETS } from '@/services/stats'
+import { readDstEnabled, writeDstEnabled } from '@/utils/dst'
 import type { RecordDatasets } from '@/services/stats'
 import type { Feeding, Sleep } from '@/types'
 
@@ -14,9 +15,11 @@ const REAL_TZ = process.env.TZ
 
 beforeAll(() => {
   process.env.TZ = 'America/New_York'
+  writeDstEnabled(true)
 })
 
 afterAll(() => {
+  writeDstEnabled(false)
   if (REAL_TZ === undefined) delete process.env.TZ
   else process.env.TZ = REAL_TZ
 })
@@ -168,5 +171,14 @@ describe('earliestRecordStart', () => {
 
   it('无任何记录返回 null', () => {
     expect(earliestRecordStart(ds({}))).toBeNull()
+  })
+})
+
+describe('dst preference', () => {
+  it('未设置时默认关闭冬夏令时适配', () => {
+    localStorage.removeItem('babysitter.dstEnabled')
+    expect(readDstEnabled()).toBe(false)
+    writeDstEnabled(true)
+    expect(readDstEnabled()).toBe(true)
   })
 })

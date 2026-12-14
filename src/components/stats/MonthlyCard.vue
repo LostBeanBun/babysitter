@@ -9,6 +9,7 @@ import MonthlyReportBody from '@/components/stats/MonthlyReportBody.vue'
 import { buildCareInsights, buildGrowthVelocity, buildMonthlyReport, monthRange } from '@/services/monthlyReport'
 import type { RecordDatasets } from '@/services/stats'
 import { formatDuration, formatAmount } from '@/utils/format'
+import { dstEnabled } from '@/composables/useDst'
 import type { Baby, GrowthRecord } from '@/types'
 
 const props = defineProps<{
@@ -25,7 +26,7 @@ const { t } = useI18n()
 
 const month = computed(() => monthRange(props.now, props.monthOffset))
 const monthly = computed(() =>
-  buildMonthlyReport(props.datasets, props.growths, month.value, props.now),
+  buildMonthlyReport(props.datasets, props.growths, month.value, props.now, dstEnabled.value),
 )
 const careInsights = computed(() =>
   buildCareInsights(
@@ -34,6 +35,7 @@ const careInsights = computed(() =>
     month.value.end,
     props.now,
     monthly.value.current,
+    dstEnabled.value,
   ),
 )
 const growthVelocity = computed(() => buildGrowthVelocity(props.growths, props.activeBaby))
