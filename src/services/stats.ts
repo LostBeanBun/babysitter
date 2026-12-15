@@ -1,5 +1,5 @@
 import type { Feeding, DiaperChange, Pumping, Sleep, SolidFood, Medication, Temperature } from '@/types'
-import { startOfDay, dayRange, startOfMonth, endOfMonth, formatDate } from '@/utils/format'
+import { startOfDay, dayRange, startOfMonth, monthToDateEnd, formatDate } from '@/utils/format'
 import { overlapMs, endOf } from '@/utils/interval'
 import { MS_PER_DAY, MS_PER_HOUR } from '@/constants'
 import { readDstEnabled } from '@/utils/dst'
@@ -382,7 +382,11 @@ export const RANGE_PRESETS: RangePreset[] = [
   {
     key: 'month',
     label: 'stats.periods.month',
-    getRange: (now) => [startOfMonth(now), endOfMonth(now)],
+    // 本月按已过去的日子统计：与月报口径一致，未到来的日子不计入天数与日均
+    getRange: (now, dst = readDstEnabled()) => [
+      startOfMonth(now),
+      monthToDateEnd(now, dst),
+    ],
   },
   {
     key: 'all',

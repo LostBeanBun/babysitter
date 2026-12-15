@@ -24,7 +24,7 @@ const emit = defineEmits<{ 'update:monthOffset': [value: number] }>()
 
 const { t } = useI18n()
 
-const month = computed(() => monthRange(props.now, props.monthOffset))
+const month = computed(() => monthRange(props.now, props.monthOffset, dstEnabled.value))
 const monthly = computed(() =>
   buildMonthlyReport(props.datasets, props.growths, month.value, props.now, dstEnabled.value),
 )

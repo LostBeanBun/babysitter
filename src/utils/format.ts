@@ -56,6 +56,16 @@ export function endOfMonth(ts: number): number {
   return new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime()
 }
 
+/**
+ * 本月至今的区间结束（不含）：今天 0 点的次日 0 点，但不越过月末。
+ *
+ * 「本月」按已过去的日子统计：月末尚未到来的日子既没有数据，也不该参与
+ * 天数与日均的换算（否则月中查看时日均会被整月天数稀释成一半）。
+ */
+export function monthToDateEnd(now: number, dst: boolean = readDstEnabled()): number {
+  return Math.min(endOfMonth(now), dayRange(startOfDay(now), dst)[1])
+}
+
 /** 解析 "YYYY-MM-DD" 为当天 0 点时间戳（无效返回 undefined） */
 export function parseDateOnly(value: string): number | undefined {
   if (!value) return undefined
