@@ -15,7 +15,12 @@ import {
   type ReminderConfig,
   type ReminderType,
 } from '@/utils/reminderScheduler'
-import { getNotifyStatus, requestNotifyPermission, type NotifyStatus } from '@/services/notification'
+import {
+  getNotifyStatus,
+  requestNotifyPermission,
+  showReminderNotification,
+  type NotifyStatus,
+} from '@/services/notification'
 import { showToast } from '@/composables/useToast'
 import ReminderParam from '@/components/settings/ReminderParam.vue'
 import ReminderToggle from '@/components/settings/ReminderToggle.vue'
@@ -43,15 +48,42 @@ function refreshNotifyStatus() {
   notifyStatus.value = getNotifyStatus()
 }
 
+/** 通知不可用时给出对应提示；可用返回 false */
+function warnIfNotifyBlocked(status: NotifyStatus): boolean {
+  if (status === 'granted') return false
+  if (status === 'denied') showToast(t('settings.notifyDeniedToast'))
+  else if (status === 'unsupported') showToast(t('settings.notifyUnsupportedToast'))
+  else if (status === 'ios-install') showToast(t('settings.notifyIosToast'))
+  else showToast(t('settings.notifyDefaultToast'))
+  return true
+}
+
 async function toggleReminder(type: ReminderType) {
   reminders.value[type].enabled = !reminders.value[type].enabled
   if (reminders.value[type].enabled) {
     notifyStatus.value = await requestNotifyPermission()
-    if (notifyStatus.value === 'denied') showToast(t('settings.notifyDeniedToast'))
-    else if (notifyStatus.value === 'unsupported') showToast(t('settings.notifyUnsupportedToast'))
-    else if (notifyStatus.value === 'ios-install') showToast(t('settings.notifyIosToast'))
+    warnIfNotifyBlocked(notifyStatus.value)
   }
   saveReminders(reminders.value, babyStore.activeBabyId)
+}
+
+/** 发送一条测试系统通知：未授权时先申请权限，被拒绝 / 不支持 / iOS 未安装给出对应提示 */
+const notifyTesting = ref(false)
+async function sendTestNotification() {
+  if (notifyTesting.value) return
+  notifyTesting.value = true
+  try {
+    notifyStatus.value = await requestNotifyPermission()
+    if (warnIfNotifyBlocked(notifyStatus.value)) return
+    await showReminderNotification({
+      title: t('settings.testNotifyTitle'),
+      body: t('settings.testNotifyBody'),
+      tag: 'test-notification',
+    })
+    showToast(t('settings.testNotifySent'))
+  } finally {
+    notifyTesting.value = false
+  }
 }
 
 function persistReminders() {
@@ -117,6 +149,14 @@ onUnmounted(() => {
       }}
     </p>
     <NotifyStatusRow :status="notifyStatus" />
+    <button
+      type="button"
+      class="btn btn-outline notify-test"
+      :disabled="notifyTesting"
+      @click="sendTestNotification"
+    >
+      {{ t('settings.testNotify') }}
+    </button>
     <div v-for="r in reminderRows" :key="r.type" class="reminder-block">
       <ReminderToggle
         :title="r.title"
@@ -232,6 +272,12 @@ onUnmounted(() => {
 .reminder-scope {
   margin-top: calc(-1 * var(--space-1));
   color: var(--text-secondary);
+}
+
+/* 测试通知按钮：紧跟权限状态行，与提醒开关列表拉开间距 */
+.notify-test {
+  width: 100%;
+  margin-bottom: var(--space-3);
 }
 
 .reminder-block {

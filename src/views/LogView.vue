@@ -17,7 +17,7 @@ import TimelineList from '@/components/timeline/TimelineList.vue'
 import LogFilterBar from '@/components/log/LogFilterBar.vue'
 import RecordDeleteModal from '@/components/log/RecordDeleteModal.vue'
 import RecordFormModal from '@/components/common/RecordFormModal.vue'
-import { buildTimelineEntries } from '@/services/timeline'
+import { buildTimelineEntries, filterTimelineEntries } from '@/services/timeline'
 import { useRecordModal } from '@/composables/useRecordModal'
 import { useDeleteUndo } from '@/composables/useDeleteUndo'
 import { KIND_META, RECORD_KINDS } from '@/constants'
@@ -60,6 +60,9 @@ const filter = ref<RecordKind | 'all'>('all')
 
 /** 按日期筛选：null=全部，否则为单日 0 点时间戳 */
 const dateFilter = ref<number | null>(null)
+/** 关键词搜索：匹配标题 / 详情 / 备注，与类型、日期筛选叠加 */
+const query = ref('')
+const searchActive = computed(() => query.value.trim().length > 0)
 /** 选中日的 [0 点, 次日 0 点) 区间：整表筛选只做区间比较，不再逐条 startOfDay */
 const dateRange = computed(() => (dateFilter.value ? dayRange(dateFilter.value, dstEnabled.value) : null))
 
@@ -127,25 +130,28 @@ function filtered<T extends { id?: number }>(kind: RecordKind, items: T[], timeO
 }
 
 const entries = computed(() =>
-  buildTimelineEntries({
-    feedings: filtered('feeding', feedingStore.feedings, (f) => f.startTime),
-    diapers: filtered('diaper', diaperStore.diapers, (d) => d.time),
-    pumpings: filtered('pumping', pumpingStore.pumpings, (p) => p.startTime),
-    sleeps: filtered('sleep', sleepStore.sleeps, (s) => s.startTime),
-    growths: filtered('growth', growthStore.growths, (g) => g.date),
-    solidFoods: filtered('solidFood', solidFoodStore.solidFoods, (sf) => sf.time),
-    medications: filtered('medication', medicationStore.medications, (m) => m.time),
-    // 「全部」只展示实际接种记录（done）；疫苗筛选中额外列出「待接种」计划，可逐条修改
-    vaccinations: filtered(
-      'vaccination',
-      filter.value === 'vaccination'
-        ? vaccinationStore.vaccinations
-        : vaccinationStore.vaccinations.filter((v) => v.status === 'done'),
-      (v) => v.date,
-    ),
-    temperatures: filtered('temperature', temperatureStore.temperatures, (tmp) => tmp.time),
-    milestones: filtered('milestone', milestoneStore.milestones, (ms) => ms.time),
-  }),
+  filterTimelineEntries(
+    buildTimelineEntries({
+      feedings: filtered('feeding', feedingStore.feedings, (f) => f.startTime),
+      diapers: filtered('diaper', diaperStore.diapers, (d) => d.time),
+      pumpings: filtered('pumping', pumpingStore.pumpings, (p) => p.startTime),
+      sleeps: filtered('sleep', sleepStore.sleeps, (s) => s.startTime),
+      growths: filtered('growth', growthStore.growths, (g) => g.date),
+      solidFoods: filtered('solidFood', solidFoodStore.solidFoods, (sf) => sf.time),
+      medications: filtered('medication', medicationStore.medications, (m) => m.time),
+      // 「全部」只展示实际接种记录（done）；疫苗筛选中额外列出「待接种」计划，可逐条修改
+      vaccinations: filtered(
+        'vaccination',
+        filter.value === 'vaccination'
+          ? vaccinationStore.vaccinations
+          : vaccinationStore.vaccinations.filter((v) => v.status === 'done'),
+        (v) => v.date,
+      ),
+      temperatures: filtered('temperature', temperatureStore.temperatures, (tmp) => tmp.time),
+      milestones: filtered('milestone', milestoneStore.milestones, (ms) => ms.time),
+    }),
+    query.value,
+  ),
 )
 
 // 悬浮球导航过来时自动打开对应表单
@@ -183,7 +189,7 @@ const currentFilterLabel = computed(() =>
   <div class="page log-page">
     <PageHeader />
 
-    <LogFilterBar v-model:filter="filter" v-model:date-filter="dateFilter" />
+    <LogFilterBar v-model:filter="filter" v-model:date-filter="dateFilter" v-model:query="query" />
 
     <div class="card">
       <div v-if="logLoading" class="log-skeleton" aria-hidden="true">
@@ -202,8 +208,14 @@ const currentFilterLabel = computed(() =>
         @delete="onDelete"
       />
       <div v-else class="empty-inline">
-        <p>{{ t('log.empty', { type: filter === 'all' ? '' : currentFilterLabel }) }}</p>
-        <p class="empty-hint">{{ t('log.emptyHint') }}</p>
+        <template v-if="searchActive">
+          <p>{{ t('log.emptySearch') }}</p>
+          <p class="empty-hint">{{ t('log.emptySearchHint') }}</p>
+        </template>
+        <template v-else>
+          <p>{{ t('log.empty', { type: filter === 'all' ? '' : currentFilterLabel }) }}</p>
+          <p class="empty-hint">{{ t('log.emptyHint') }}</p>
+        </template>
       </div>
     </div>
 

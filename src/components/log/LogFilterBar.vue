@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 记录页筛选栏：类型下拉 + 单日筛选（日期面板 / 快捷显示 / 清除）。
+ * 记录页筛选栏：关键词搜索 + 类型下拉 + 单日筛选（日期面板 / 快捷显示 / 清除）。
  */
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -12,11 +12,14 @@ const props = defineProps<{
   filter: RecordKind | 'all'
   /** null=全部，否则为单日 0 点时间戳 */
   dateFilter: number | null
+  /** 关键词搜索（匹配标题 / 详情 / 备注） */
+  query: string
 }>()
 
 const emit = defineEmits<{
   'update:filter': [value: RecordKind | 'all']
   'update:dateFilter': [value: number | null]
+  'update:query': [value: string]
 }>()
 
 const { t } = useI18n()
@@ -55,74 +58,172 @@ function clearDateFilter() {
   emit('update:dateFilter', null)
   customDate.value = ''
 }
+
+function onQueryInput(event: Event) {
+  emit('update:query', (event.target as HTMLInputElement).value)
+}
+
+function clearQuery() {
+  emit('update:query', '')
+}
 </script>
 
 <template>
-  <div class="filter-toolbar">
-    <template v-if="!dateOpen">
-      <label class="filter-select-label" for="filter-select">{{ t('log.filterLabel') }}</label>
-      <select
-        id="filter-select"
-        :value="filter"
-        class="form-input filter-select"
-        @change="onFilterChange"
-      >
-        <option v-for="f in filters" :key="f.key" :value="f.key">{{ t(f.labelKey) }}</option>
-      </select>
-      <span v-if="dateFilter !== null" class="date-selected-label">{{ dateFilterLabel }}</span>
-    </template>
-    <div v-else class="date-wrap">
-      <div class="date-custom">
-        <input
-          v-model="customDate"
-          type="date"
-          class="form-input date-input"
-          :aria-label="t('log.dateFilter')"
-          :title="t('log.dateFilter')"
-          @change="onDateChange"
-        />
-        <button
-          v-if="dateFilter !== null"
-          type="button"
-          class="date-clear"
-          :aria-label="t('log.dateClear')"
-          :title="t('log.dateClear')"
-          @click="clearDateFilter"
-        >
-          ✕
-        </button>
-      </div>
-    </div>
-    <button
-      type="button"
-      class="date-toggle"
-      :class="{ active: dateOpen, filtered: dateFilter !== null }"
-      :title="t('log.dateFilter')"
-      :aria-label="t('log.dateFilter')"
-      @click="dateOpen = !dateOpen"
-    >
+  <div class="log-filter-bar">
+    <div class="search-field">
       <svg
+        class="search-icon"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
         stroke-width="2"
-        width="19"
-        height="19"
+        width="18"
+        height="18"
         aria-hidden="true"
       >
-        <rect x="3" y="4" width="18" height="18" rx="2" />
-        <path d="M16 2v4M8 2v4M3 10h18" />
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
       </svg>
-    </button>
+      <input
+        :value="query"
+        type="search"
+        class="form-input search-input"
+        :placeholder="t('log.searchPlaceholder')"
+        :aria-label="t('log.searchLabel')"
+        enterkeyhint="search"
+        @input="onQueryInput"
+      />
+      <button
+        v-if="query"
+        type="button"
+        class="search-clear"
+        :aria-label="t('log.searchClear')"
+        :title="t('log.searchClear')"
+        @click="clearQuery"
+      >
+        ✕
+      </button>
+    </div>
+    <div class="filter-toolbar">
+      <template v-if="!dateOpen">
+        <label class="filter-select-label" for="filter-select">{{ t('log.filterLabel') }}</label>
+        <select
+          id="filter-select"
+          :value="filter"
+          class="form-input filter-select"
+          @change="onFilterChange"
+        >
+          <option v-for="f in filters" :key="f.key" :value="f.key">{{ t(f.labelKey) }}</option>
+        </select>
+        <span v-if="dateFilter !== null" class="date-selected-label">{{ dateFilterLabel }}</span>
+      </template>
+      <div v-else class="date-wrap">
+        <div class="date-custom">
+          <input
+            v-model="customDate"
+            type="date"
+            class="form-input date-input"
+            :aria-label="t('log.dateFilter')"
+            :title="t('log.dateFilter')"
+            @change="onDateChange"
+          />
+          <button
+            v-if="dateFilter !== null"
+            type="button"
+            class="date-clear"
+            :aria-label="t('log.dateClear')"
+            :title="t('log.dateClear')"
+            @click="clearDateFilter"
+          >
+            ✕
+          </button>
+        </div>
+      </div>
+      <button
+        type="button"
+        class="date-toggle"
+        :class="{ active: dateOpen, filtered: dateFilter !== null }"
+        :title="t('log.dateFilter')"
+        :aria-label="t('log.dateFilter')"
+        @click="dateOpen = !dateOpen"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="19"
+          height="19"
+          aria-hidden="true"
+        >
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <path d="M16 2v4M8 2v4M3 10h18" />
+        </svg>
+      </button>
+    </div>
   </div>
 </template>
 
 <style scoped>
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-1);
+}
+
+.search-icon {
+  position: absolute;
+  left: calc(var(--space-1) + var(--space-3));
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  padding-left: calc(var(--space-1) + var(--space-3) + 26px);
+  padding-right: 44px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-xs);
+  font-size: var(--fs-13);
+}
+
+.search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search-clear {
+  position: absolute;
+  right: var(--space-1);
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: var(--fs-14);
+  background: transparent;
+  transition:
+    color var(--dur-base) var(--ease-out),
+    transform var(--dur-slow) var(--spring);
+}
+
+.search-clear:hover {
+  color: var(--primary);
+}
+
+.search-clear:active {
+  transform: scale(var(--tap-scale-strong));
+}
+
 .filter-toolbar {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px var(--space-1) 14px;
+  padding: var(--space-2) var(--space-1) 14px;
 }
 
 .filter-select-label {
