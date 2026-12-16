@@ -3,18 +3,24 @@
  * 设置页「数据管理」卡片：记录计数、JSON 备份 / 恢复、CSV 导入导出与清空数据。
  * 从 SettingsView 拆出，导出当前宝宝 CSV 需要父级传入 activeBaby。
  */
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { countAllRecords, clearAllData } from '@/db'
 import { exportBabyCsvs, exportAllBabiesCsv, importAllCsv } from '@/services/export'
 import {
   exportJsonBackup,
-  importJsonBackup,
   getLastBackupAt,
+  getStorageStatus,
+  importJsonBackup,
   isBackupRemindEnabled,
+  parseBackup,
+  requestPersistentStorage,
   setBackupRemindEnabled,
+  summarizeBackup,
+  type BackupSummary,
+  type StorageStatus,
 } from '@/services/backup'
-import { formatDate } from '@/utils/format'
+import { formatBytes, formatDate } from '@/utils/format'
 import { useBabyStore } from '@/stores/baby'
 import { showToast } from '@/composables/useToast'
 import ConfirmModal from '@/components/settings/ConfirmModal.vue'
@@ -50,14 +56,51 @@ const clearBusy = ref(false)
 // —— JSON 全量备份 / 恢复 ——
 const lastBackupAt = ref<number | null>(getLastBackupAt())
 const jsonFileRef = ref<HTMLInputElement | null>(null)
-const jsonImportPending = ref<File | null>(null)
+/** 已选择并通过校验的备份文件 + 内容摘要（确认弹窗展示） */
+const jsonImportPending = ref<{ file: File; summary: BackupSummary } | null>(null)
 const jsonBusy = ref(false)
 /** 首页备份提醒开关（关闭后永久不再提示，可随时再打开） */
 const backupRemindEnabled = ref(isBackupRemindEnabled())
 
+// —— 本地存储状态 ——
+const storage = ref<StorageStatus | null>(null)
+const storageBusy = ref(false)
+
+async function refreshStorageStatus() {
+  storage.value = await getStorageStatus()
+}
+
 onMounted(async () => {
   recordCounts.value = await countAllRecords()
+  await refreshStorageStatus()
 })
+
+const storageUsageText = computed(() => {
+  const current = storage.value
+  if (!current) return ''
+  if (!current.supported) return t('settings.storageUnsupported')
+  return t('settings.storageUsage', { used: formatBytes(current.usage), quota: formatBytes(current.quota) })
+})
+
+const storagePersistText = computed(() => {
+  const current = storage.value
+  if (!current?.supported) return ''
+  return current.persisted ? t('settings.storagePersisted') : t('settings.storageNotPersisted')
+})
+
+async function enablePersistentStorage() {
+  if (storageBusy.value) return
+  storageBusy.value = true
+  try {
+    const ok = await requestPersistentStorage()
+    showToast(t(ok ? 'settings.storagePersistSuccess' : 'settings.storagePersistFailed'), {
+      duration: ok ? 3000 : 5000,
+    })
+    await refreshStorageStatus()
+  } finally {
+    storageBusy.value = false
+  }
+}
 
 function toggleBackupRemind() {
   backupRemindEnabled.value = !backupRemindEnabled.value
@@ -91,11 +134,18 @@ async function handleExportJson() {
   }
 }
 
-function handleJsonFile(e: Event) {
+/** 选择备份文件后先校验并生成摘要；非法文件当场提示，不进入确认弹窗 */
+async function handleJsonFile(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
-  if (file) jsonImportPending.value = file
   input.value = ''
+  if (!file) return
+  try {
+    const summary = summarizeBackup(parseBackup(await file.text()))
+    jsonImportPending.value = { file, summary }
+  } catch (e) {
+    showToast(restoreErrorMessage(e), { duration: 5000 })
+  }
 }
 
 /** 备份文件校验错误码 → 文案（服务层抛出的是错误码字符串） */
@@ -106,14 +156,31 @@ function restoreErrorMessage(e: unknown): string {
   return t('settings.restoreFailed')
 }
 
+/** 恢复确认文案：先展示备份内容，再说明覆盖与自动备份 */
+const restoreConfirmText = computed(() => {
+  const pending = jsonImportPending.value
+  if (!pending) return t('settings.restoreConfirmText')
+  const at = pending.summary.exportedAt ? new Date(pending.summary.exportedAt).getTime() : NaN
+  const date = Number.isFinite(at) ? formatDate(at) : '—'
+  return [
+    t('settings.backupPreview', {
+      babies: pending.summary.babies,
+      records: pending.summary.records,
+    }),
+    t('settings.backupExportedAt', { date }),
+    t('settings.restoreConfirmText'),
+  ].join('\n')
+})
+
 async function confirmJsonImport() {
-  const file = jsonImportPending.value
-  if (!file) return
+  const pending = jsonImportPending.value
+  if (!pending) return
   jsonBusy.value = true
   try {
-    const result = await importJsonBackup(file)
+    const result = await importJsonBackup(pending.file)
     lastBackupAt.value = getLastBackupAt()
     recordCounts.value = await countAllRecords()
+    await refreshStorageStatus()
     jsonImportPending.value = null
     showToast(t('settings.restoreSuccess', { babies: result.babies }), { duration: 5000 })
   } catch (e) {
@@ -158,6 +225,7 @@ async function handleImportFile(e: Event) {
       { duration: 6000 },
     )
     recordCounts.value = await countAllRecords()
+    await refreshStorageStatus()
   } catch {
     showToast(t('settings.importFailed'))
   } finally {
@@ -174,6 +242,7 @@ async function confirmClearAll() {
     babyStore.activeBabyId = null
     localStorage.removeItem('babysitter.activeBabyId')
     recordCounts.value = { ...EMPTY_COUNTS }
+    await refreshStorageStatus()
     clearAllConfirm.value = false
   } finally {
     clearBusy.value = false
@@ -184,6 +253,21 @@ async function confirmClearAll() {
 <template>
   <div class="card">
     <p class="data-tip">{{ t('settings.dataTip') }}</p>
+    <div v-if="storage" class="storage-status">
+      <p class="storage-line">
+        <span class="storage-label">{{ t('settings.storageTitle') }}</span>
+        <span class="storage-value">{{ storageUsageText }}</span>
+      </p>
+      <p v-if="storagePersistText" class="data-tip storage-persist">{{ storagePersistText }}</p>
+      <button
+        v-if="storage?.supported && !storage.persisted"
+        class="btn btn-outline btn-block"
+        :disabled="storageBusy"
+        @click="enablePersistentStorage"
+      >
+        {{ t('settings.storagePersist') }}
+      </button>
+    </div>
     <div class="data-counts">
       <span>{{ t('log.filters.feeding') }} {{ t('common.records', { n: recordCounts.feedings }) }}</span>
       <span>{{ t('log.filters.diaper') }} {{ t('common.records', { n: recordCounts.diapers }) }}</span>
@@ -232,7 +316,7 @@ async function confirmClearAll() {
     <ConfirmModal
       :show="jsonImportPending !== null"
       :title="t('settings.restoreConfirmTitle')"
-      :text="t('settings.restoreConfirmText')"
+      :text="restoreConfirmText"
       :confirm-label="t('settings.confirmRestore')"
       :busy="jsonBusy"
       @close="jsonImportPending = null"
@@ -258,6 +342,44 @@ async function confirmClearAll() {
   color: var(--text-muted);
   margin-bottom: var(--space-2);
   line-height: 1.6;
+}
+
+/* 本地存储状态：用量 + 持久化说明，未开启时提供手动申请入口 */
+.storage-status {
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.storage-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.storage-label {
+  color: var(--text-secondary);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.storage-value {
+  color: var(--text);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.storage-persist {
+  margin: 6px 0 0;
+}
+
+.storage-status .btn-block {
+  margin-top: 10px;
 }
 
 .reminder-block {

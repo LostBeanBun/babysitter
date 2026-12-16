@@ -37,6 +37,8 @@ const { t } = useI18n()
   color: var(--text);
   line-height: 1.7;
   margin-bottom: 18px;
+  /* 备份预览等多行文案按换行展示 */
+  white-space: pre-line;
 }
 
 .form-actions {
