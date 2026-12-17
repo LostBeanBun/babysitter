@@ -7,7 +7,6 @@
 import type { DiaperChange, Feeding, Sleep, Temperature } from '@/types'
 import { MS_PER_HOUR } from '@/constants'
 import { startOfDay } from '@/utils/format'
-import { readDstEnabled } from '@/utils/dst'
 import { shiftDays } from '@/services/stats'
 
 /** 对比窗口：最近 N 个完整自然日 */
@@ -43,7 +42,6 @@ export interface AnomalyInput {
   diapers: DiaperChange[]
   sleeps: Sleep[]
   temperatures: Temperature[]
-  dst?: boolean
 }
 
 /** 展示优先级：体温 > 喂养骤降 > 尿布骤降 > 睡眠减少 > 睡眠增多 */
@@ -75,10 +73,10 @@ function changeOf(recentDaily: number, baselineDaily: number): number {
 
 /** 生成异常提示（无足够基线数据时返回空数组） */
 export function buildAnomalyHints(input: AnomalyInput): AnomalyHint[] {
-  const { now, feedings, diapers, sleeps, temperatures, dst = readDstEnabled() } = input
+  const { now, feedings, diapers, sleeps, temperatures } = input
   const todayStart = startOfDay(now)
-  const recentStart = shiftDays(todayStart, -RECENT_DAYS, dst)
-  const baselineStart = shiftDays(recentStart, -BASELINE_DAYS, dst)
+  const recentStart = shiftDays(todayStart, -RECENT_DAYS)
+  const baselineStart = shiftDays(recentStart, -BASELINE_DAYS)
   const hints: AnomalyHint[] = []
 
   // 喂养次数：日均下降 ≥ 30%

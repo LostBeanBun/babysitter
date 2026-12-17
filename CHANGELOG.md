@@ -3,6 +3,33 @@
 版本号唯一来源为 `package.json`（两端仓库保持同值），每次改动都必须升版并在此登记。
 规则：`major` 不兼容变更 · `minor` 新功能 · `patch` 修复与内部调整。
 
+## [1.19.0] - 2026-12-16
+
+### 变更
+
+- 移除「儿保报告 PNG 导出 / 分享」：总览卡下的导出 / 分享按钮、Canvas 报告绘制（`services/report.ts`）、Web Share 降级（`services/reportShare.ts`）及其测试一并删除。报告内容与汇总卡、月报、生长结论卡重复，且排版与分享降级分支维护成本高
+- 移除设置页「冬夏令时适配」开关及贯穿统计链路的 `dst` 参数：日期分桶统一按固定 24 小时自然日计算，`dayRange` / `monthToDateEnd` / `shiftDays` / `buildDailySeries` / `aggregateRange` / `monthRange` / `buildMonthlyReport` / `buildCareInsights` / `buildRangeInsight` / `buildAnomalyHints` 去掉该入参（开关默认关闭，既有数据口径不变）
+- 删除失效文件：`utils/dst.ts`、`composables/useDst.ts`（React 端 `hooks/useDst.ts`）、`services/stats.dst.spec.ts`，以及对应 i18n 文案（`dstTitle` / `dstSub` / `settings.preferences` / `stats.report.*` / `stats.exportReport` / `stats.shareReport` / `common.exporting`）
+- 清理死代码：`constants/index.ts` 中未被引用的 `BREAST_SIDE_LABELS`；`scripts/services-parity.json` 同步移除已删除的共享文件
+- 冒烟脚本删除报告导出 / 分享与冬夏令时开关的回归点，其余巡检保持不变
+- 本轮净减少约 1500 行代码（含测试）：Vue 端生产代码 19385 → 18631 行，单元测试 608 → 568 条；React 端 588 → 548 条
+
+### 修复
+
+- 修复睡眠就寝提醒点击「稍后提醒」后 `nextReminderCheckAt` 返回 `now` 导致 0ms 空转死循环的问题，并为提醒调度循环增加最小休眠下限
+- 修复 CSV 导出/导入边界数据损坏：仅尿量纸尿裤（无颜色）不再误写入 `color`；仅头围成长记录（无身高）通过标签区分不误判为身高；导入睡眠记录自动补全 `duration`；数值解析增加 `Number.isFinite` 校验并补全里程碑双语标签
+- 修复活动计时多项状态问题：计时中编辑其他历史记录不再劫持/覆盖当前计时；结束亲喂/吸奶/睡眠计时保留备注；喂养表单切换瓶喂时清空隐藏的结束时间；删除记录或恢复/清空数据时同步清理残留计时球；奶睡一键弹窗取消/保存不再误清其他计时，且重新打开自动刷新时间并补齐按钮样式
+- 修复 `createRecordStore.update` 显式清空 `endTime: undefined` 时未同步清空 `duration` 的问题
+- 修复 `buildDailySeries` 在夏令时切换时区（如 `America/New_York`）跨日分桶偏移导致后续记录漏计的问题
+- 修复记录页连续点击同类悬浮计时球第二次无响应、时间轴跨年同月日分组碰撞、同日多条成长记录互相覆盖、叠加弹窗按 `Escape` 同时关闭父弹窗、日期筛选清空输入不生效、以及 `downloadBlob` 在 Safari/iOS 同步回收 ObjectURL 的隐患
+- 修复深色模式下成长结论卡缺少 `--accent-yellow-dark`/`--accent-blue-dark` 变量、`MonthSwitcher` 导航按钮被全局最小高度拉成椭圆、以及子路径部署下通知图标与 OG 图片 URL 拼接问题
+
+### 优化
+
+- 统计页 `TrendCard` 改为 `defineAsyncComponent` 按需懒加载，并移除 `echartsSetup` 中未使用的 `TitleComponent`/`DataZoomComponent`，降低首屏体积
+- 照护卡交接摘要改为仅在弹窗打开时计算，月报视图跳过冗余日序列计算；`useNow` 监听 `visibilitychange` 后台切回立即刷新
+- 补强无障碍与交互细节：悬浮计时球支持键盘聚焦与回车/空格操作、`ChoiceGrid` 补齐 `radiogroup`/`radio` 语义、`ReminderToggle` 补齐 `aria-label` 与 44px 触控热区、提升 `--text-muted` 浅/深色对比度
+
 ## [1.18.0] - 2026-12-16
 
 ### 新增

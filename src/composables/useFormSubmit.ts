@@ -15,9 +15,11 @@ export function useFormSubmit(submit: () => Promise<void> | void) {
   async function onSubmit(): Promise<void> {
     if (busy) return
     busy = true
-    const buttons = Array.from(root.value?.querySelectorAll<HTMLButtonElement>('button[type="submit"]') ?? [])
-    buttons.forEach((b) => {
-      b.disabled = true
+    const buttons = Array.from(root.value?.querySelectorAll<HTMLButtonElement>('button[type="submit"]') ?? []).map(
+      (b) => ({ el: b, wasDisabled: b.disabled }),
+    )
+    buttons.forEach(({ el }) => {
+      el.disabled = true
     })
     try {
       await submit()
@@ -33,8 +35,8 @@ export function useFormSubmit(submit: () => Promise<void> | void) {
       }
     } finally {
       busy = false
-      buttons.forEach((b) => {
-        b.disabled = false
+      buttons.forEach(({ el, wasDisabled }) => {
+        el.disabled = wasDisabled
       })
     }
   }

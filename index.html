@@ -60,10 +60,11 @@
           var el = document.querySelector(selector)
           if (el) el.setAttribute(attr, value)
         }
+        var iconUrl = new URL('icons/icon-512.png', location.href).href
         set('link[rel="canonical"]', 'href', url)
         set('meta[property="og:url"]', 'content', url)
-        set('meta[property="og:image"]', 'content', origin + path + 'icons/icon-512.png')
-        set('meta[name="twitter:image"]', 'content', origin + path + 'icons/icon-512.png')
+        set('meta[property="og:image"]', 'content', iconUrl)
+        set('meta[name="twitter:image"]', 'content', iconUrl)
       })()
     </script>
 

@@ -26,7 +26,7 @@ jobs:
       - run: npm run lint
       - run: npm test
 
-  # 真实浏览器冒烟：四页浅/深色、统计图表、儿保报告、reduce 兜底、全程无 console 报错
+  # 真实浏览器冒烟：四页浅/深色、统计图表、reduce 兜底、全程无 console 报错
   smoke:
     needs: checks
     runs-on: ubuntu-latest

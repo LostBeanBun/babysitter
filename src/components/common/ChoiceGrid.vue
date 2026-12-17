@@ -46,11 +46,13 @@ function selectedStyle(opt: ChoiceOption) {
 </script>
 
 <template>
-  <div class="choice-grid" :style="gridStyle">
+  <div class="choice-grid" role="radiogroup" :style="gridStyle">
     <button
       v-for="opt in options"
       :key="opt.value"
       type="button"
+      role="radio"
+      :aria-checked="modelValue === opt.value"
       class="choice-btn"
       :class="{ selected: modelValue === opt.value }"
       :style="selectedStyle(opt)"

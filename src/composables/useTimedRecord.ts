@@ -50,7 +50,10 @@ export function useTimedRecord<TFields>(opts: TimedRecordOptions<TFields>) {
   const endTime = ref(opts.editing?.endTime ? toDateTimeLocal(opts.editing.endTime) : '')
 
   const activeEntry = computed(() => activeTimer.getByKind(opts.kind))
-  const isRecording = computed(() => !!activeEntry.value)
+  // 只有未处于编辑其他历史记录时，才进入活动计时态；否则允许在计时期间正常编辑历史记录
+  const isRecording = computed(
+    () => !!activeEntry.value && (!opts.editing || opts.editing.id === activeEntry.value.recordId),
+  )
   const isEditing = computed(() => !!opts.editing && !isRecording.value)
 
   const durationText = computed(() => {
@@ -61,6 +64,7 @@ export function useTimedRecord<TFields>(opts: TimedRecordOptions<TFields>) {
   })
 
   onMounted(() => {
+    if (!isRecording.value) return
     const entry = activeEntry.value
     if (!entry) return
     const recStart = opts.getRecordStartTime(entry.recordId)

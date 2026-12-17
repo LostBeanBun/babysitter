@@ -93,17 +93,17 @@ describe('SleepFeedModal', () => {
       expect.objectContaining({ type: 'bottle_formula', amount: 120, side: undefined }),
     )
     expect(sleepAdd).toHaveBeenCalledWith(expect.objectContaining({ type: 'nap' }))
-    expect(timerReset).toHaveBeenCalled()
+    expect(timerReset).not.toHaveBeenCalled()
     expect(wrapper!.emitted('close')).toHaveLength(1)
   })
 
-  it('取消时重置计时并关闭', async () => {
+  it('取消时关闭且不清空其他活动计时', async () => {
     await mountModal()
     const cancel = Array.from(document.body.querySelectorAll('button')).find(
       (b) => b.textContent?.trim() === t('common.cancel'),
     )!
     cancel.click()
-    expect(timerReset).toHaveBeenCalled()
+    expect(timerReset).not.toHaveBeenCalled()
     expect(wrapper!.emitted('close')).toHaveLength(1)
   })
 })

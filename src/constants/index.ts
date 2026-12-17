@@ -23,13 +23,6 @@ export const FEED_TYPE_LIST: { value: FeedType; label: string; icon: string; col
   { value: 'bottle_formula', label: 'feed.types.bottle_formula', icon: '🥛', color: '#C4A8E0' },
 ]
 
-/** 亲喂侧边选项 */
-export const BREAST_SIDE_LABELS: Record<BreastSide, string> = {
-  left: 'feed.sides.left',
-  right: 'feed.sides.right',
-  both: 'feed.sides.both',
-}
-
 export const BREAST_SIDE_LIST: { value: BreastSide; label: string; icon: string }[] = [
   { value: 'left', label: 'feed.sides.left', icon: '👈' },
   { value: 'right', label: 'feed.sides.right', icon: '👉' },

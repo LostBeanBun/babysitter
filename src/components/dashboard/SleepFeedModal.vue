@@ -3,19 +3,19 @@
  * 奶睡一键弹窗：一次提交组合记录一条喂养 + 一段小睡。
  * 校验失败时在对应字段下展示错误，成功后关闭并重置表单。
  */
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseModal from '@/components/common/BaseModal.vue'
 import { useFeedingStore } from '@/stores/feeding'
 import { useSleepStore } from '@/stores/sleep'
-import { useActiveTimer } from '@/composables/useActiveTimer'
 import { useFormErrors } from '@/composables/useFormErrors'
 import { useFormSubmit } from '@/composables/useFormSubmit'
+import { showToast } from '@/composables/useToast'
 import { toDateTimeLocal, fromDateTimeLocal } from '@/utils/format'
 import { FEED_TYPE_LABELS } from '@/constants'
 import type { FeedType } from '@/types'
 
-defineProps<{
+const props = defineProps<{
   show: boolean
 }>()
 
@@ -24,7 +24,6 @@ const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const feedingStore = useFeedingStore()
 const sleepStore = useSleepStore()
-const activeTimer = useActiveTimer()
 
 const sfType = ref<FeedType>('breast')
 const sfAmount = ref('')
@@ -44,10 +43,18 @@ function resetForm() {
   sfStart.value = toDateTimeLocal(Date.now())
   sfSleepEnd.value = toDateTimeLocal(Date.now() + 2 * 3600_000)
   sfNotes.value = ''
+  sfErr.clearAll()
 }
 
+// 每次重新打开弹窗时刷新默认起止时间，避免长期挂载导致时间戳过时
+watch(
+  () => props.show,
+  (visible) => {
+    if (visible) resetForm()
+  },
+)
+
 function close() {
-  activeTimer.reset()
   emit('close')
 }
 
@@ -71,21 +78,24 @@ async function save() {
       return
     }
   }
-  await feedingStore.add({
-    type: sfType.value,
-    side: sfType.value === 'breast' ? 'both' : undefined,
-    startTime: start,
-    amount,
-  })
-  await sleepStore.add({
-    type: 'nap',
-    startTime: start,
-    endTime: end,
-    notes: sfNotes.value || undefined,
-  })
-  activeTimer.reset()
-  resetForm()
-  emit('close')
+  try {
+    await feedingStore.add({
+      type: sfType.value,
+      side: sfType.value === 'breast' ? 'both' : undefined,
+      startTime: start,
+      amount,
+    })
+    await sleepStore.add({
+      type: 'nap',
+      startTime: start,
+      endTime: end,
+      notes: sfNotes.value || undefined,
+    })
+    resetForm()
+    emit('close')
+  } catch {
+    showToast(t('errors.generic'))
+  }
 }
 
 const { onSubmit } = useFormSubmit(save)
@@ -158,3 +168,15 @@ const { onSubmit } = useFormSubmit(save)
     </form>
   </BaseModal>
 </template>
+
+<style scoped>
+.form-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: var(--space-4);
+}
+
+.form-actions .btn {
+  flex: 1;
+}
+</style>

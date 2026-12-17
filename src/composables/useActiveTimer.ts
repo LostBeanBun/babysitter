@@ -25,7 +25,11 @@ let nextId = 1
 const records = ref<ActiveRecord[]>([])
 
 function save() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(records.value))
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records.value))
+  } catch {
+    // 隐私模式或配额受限时忽略持久化失败，保留内存态
+  }
 }
 
 function restore() {
@@ -74,6 +78,15 @@ export function useActiveTimer() {
     save()
   }
 
+  /** 按记录类型与记录 id 移除对应计时（删除记录时防悬浮球残留） */
+  function removeByRecord(k: TimerKind, recordId: number) {
+    const next = records.value.filter((r) => !(r.kind === k && r.recordId === recordId))
+    if (next.length !== records.value.length) {
+      records.value = next
+      save()
+    }
+  }
+
   /** 按 id 查找记录 */
   function getById(id: string): ActiveRecord | undefined {
     return records.value.find((r) => r.id === id)
@@ -92,6 +105,7 @@ export function useActiveTimer() {
     hasKind,
     start,
     reset,
+    removeByRecord,
     getById,
     getByKind,
   }

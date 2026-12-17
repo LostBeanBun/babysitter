@@ -138,7 +138,7 @@ function main() {
   const servicesDir = join(ROOT, 'src', 'services')
   if (existsSync(servicesDir)) {
     for (const name of readdirSync(servicesDir).sort()) {
-      if (!name.endsWith('.ts')) continue
+      if (name.startsWith('.') || !name.endsWith('.ts')) continue
       const file = `src/services/${name}`
       if (covered.has(file)) continue
       // 只在本端存在的文件无需分类（另一端没有可比的实现）

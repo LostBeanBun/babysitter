@@ -5,9 +5,7 @@ import {
   GridComponent,
   TooltipComponent,
   LegendComponent,
-  TitleComponent,
   MarkLineComponent,
-  DataZoomComponent,
 } from 'echarts/components'
 
 // 按需注册 ECharts 模块（tree-shaking 减小打包体积）
@@ -18,7 +16,5 @@ use([
   GridComponent,
   TooltipComponent,
   LegendComponent,
-  TitleComponent,
   MarkLineComponent,
-  DataZoomComponent,
 ])

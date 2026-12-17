@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 /** 提醒条内容芯片（如一条待种疫苗：名称 · 剂次 + 距接种日徽标） */
 export interface ReminderChip {
   key: number | string
@@ -31,8 +33,8 @@ const emit = defineEmits<{
   all: []
   action: []
 }>()
-  /** 可整条点击直达的变体：喂奶 / 睡眠 / 尿布 / 疫苗（点击打开对应表单），备份条不走点击 */
-  const clickable = props.variant !== 'backup'
+/** 可整条点击直达的变体：喂奶 / 睡眠 / 尿布 / 疫苗（点击打开对应表单），备份条不走点击 */
+const clickable = computed(() => props.variant !== 'backup')
 </script>
 
 <template>

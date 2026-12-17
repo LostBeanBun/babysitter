@@ -23,8 +23,8 @@ export default defineConfig({
         name: '宝宝日记 - 喂养记录',
         short_name: '宝宝日记',
         description: '温馨简约的宝宝喂养、睡眠、纸尿裤记录与统计工具',
-        theme_color: '#FDF6EF',
-        background_color: '#FDF6EF',
+        theme_color: '#f2f0ed',
+        background_color: '#f2f0ed',
         display: 'standalone',
         lang: 'zh-CN',
         start_url: './',
@@ -102,5 +102,6 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.spec.ts'],
+    exclude: ['**/._*'],
   },
 })

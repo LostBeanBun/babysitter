@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { FeedType, BreastSide } from '@/types'
 import { FEED_TYPE_LIST, BREAST_SIDE_LIST } from '@/constants'
@@ -87,7 +87,7 @@ const { startTime, endTime, isRecording, isEditing, durationText, submit } = use
   },
   add: (f, start) => feedingStore.add({ type: f.type, side: f.side, startTime: start, amount: f.amount, notes: f.notes }),
   addRange: (f, start, end) =>
-    feedingStore.add({ type: f.type, side: f.side, startTime: start, endTime: end, notes: f.notes }),
+    feedingStore.add({ type: f.type, side: f.side, startTime: start, endTime: end, amount: f.amount, notes: f.notes }),
   update: (id, f, start, end) => {
     if (f.type === 'breast') {
       return feedingStore.update(id, {
@@ -115,7 +115,7 @@ const { startTime, endTime, isRecording, isEditing, durationText, submit } = use
     }
     return true
   },
-  finishRecording: (recordId, endTs) => feedingStore.update(recordId, { endTime: endTs }),
+  finishRecording: (recordId, endTs, f) => feedingStore.update(recordId, { endTime: endTs, notes: f.notes }),
   // 瓶喂为单时间点，不启动计时
   startTimer: () => isBreast.value,
   emit: {
@@ -126,6 +126,11 @@ const { startTime, endTime, isRecording, isEditing, durationText, submit } = use
 
 /** 瓶喂用单时间点；亲喂或计时中用开始/结束区间 */
 const showTimePair = computed(() => isBreast.value || isRecording.value)
+
+// 切换为瓶喂时清空隐藏的结束时间，避免残留 endTime 走 addRange 路径或触发无关校验
+watch(isBreast, (breast) => {
+  if (!breast && !isRecording.value) endTime.value = ''
+})
 
 const submitLabel = computed(() => {
   if (isRecording.value) return t('feed.endRecord')

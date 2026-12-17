@@ -44,7 +44,11 @@ function loadPositions(): Record<string, { x: number; y: number }> {
 }
 
 function savePositions(map: Record<string, { x: number; y: number }>) {
-  localStorage.setItem(POS_KEY, JSON.stringify(map))
+  try {
+    localStorage.setItem(POS_KEY, JSON.stringify(map))
+  } catch {
+    // 隐私模式或配额受限时忽略
+  }
 }
 
 // —— 每个球的拖拽状态 ——
@@ -93,22 +97,35 @@ function saveBallPos(id: string, s: BallState) {
   savePositions(map)
 }
 
-// 清理不存在的 ball state
+// 清理不存在的 ball state 与 localStorage 中过期的球位置
 watch(
-  () => activeTimer.records.value.length,
+  () => activeTimer.records.value.map((r) => r.id).join(','),
   () => {
     const ids = new Set(activeTimer.records.value.map((r) => r.id))
     for (const key of ballStates.value.keys()) {
       if (!ids.has(key)) ballStates.value.delete(key)
     }
+    const saved = loadPositions()
+    let pruned = false
+    for (const key of Object.keys(saved)) {
+      if (!ids.has(key)) {
+        delete saved[key]
+        pruned = true
+      }
+    }
+    if (pruned) savePositions(saved)
   },
 )
 
-onMounted(() => {
+function clampAllBalls() {
   for (const r of activeTimer.records.value) {
-    const s = getBallState(r.id)
-    clampPos(s)
+    clampPos(getBallState(r.id))
   }
+}
+
+onMounted(() => {
+  clampAllBalls()
+  window.addEventListener('resize', clampAllBalls)
 })
 
 // —— 统一拖拽逻辑 ——
@@ -189,6 +206,7 @@ function onTouchMove(e: TouchEvent) { dragMove(e.touches[0].clientX, e.touches[0
 function onTouchEnd() { dragEnd() }
 
 onUnmounted(() => {
+  window.removeEventListener('resize', clampAllBalls)
   document.removeEventListener('mousemove', onMouseMove)
   document.removeEventListener('mouseup', onMouseUp)
   if (moveRaf != null) cancelAnimationFrame(moveRaf)

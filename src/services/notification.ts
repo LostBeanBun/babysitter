@@ -22,8 +22,8 @@ export interface ReminderNotification {
  */
 export type NotifyStatus = NotificationPermission | 'unsupported' | 'ios-install'
 
-/** 通知图标（与 PWA manifest 一致；离线时浏览器会回退到默认图标） */
-const ICON = '/icons/icon-192.png'
+/** 通知图标（相对应用根路径，兼容子路径部署；离线时浏览器回退默认图标） */
+const ICON = './icons/icon-192.png'
 
 function notificationOptions(n: ReminderNotification): NotificationOptions {
   return {

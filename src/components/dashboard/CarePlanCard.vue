@@ -17,7 +17,6 @@ import { computeTodayStats } from '@/services/todayStats'
 import { dailyGuide } from '@/utils/dailyGuides'
 import { dayRange, startOfDay } from '@/utils/format'
 import { MS_PER_HOUR } from '@/constants'
-import { dstEnabled } from '@/composables/useDst'
 import { loadReminders } from '@/utils/reminderScheduler'
 import HandoffModal from '@/components/dashboard/HandoffModal.vue'
 import CarePlanRows from '@/components/dashboard/CarePlanRows.vue'
@@ -54,7 +53,7 @@ const temperatures = computed(() => keep(temperatureStore.temperatures, 'tempera
 
 const todayStart = computed(() => startOfDay(props.now))
 /** 当日结束（不含）：次日 0 点 */
-const todayEnd = computed(() => dayRange(todayStart.value, dstEnabled.value)[1])
+const todayEnd = computed(() => dayRange(todayStart.value)[1])
 
 /** 今日汇总：奶量 / 喂养次数 / 吸奶 / 母乳库存 / 睡眠 / 尿布（按当日边界裁剪） */
 const stats = computed(() =>
@@ -109,8 +108,10 @@ const plan = computed(() =>
 )
 
 const handoffOpen = ref(false)
-const handoffSummary = computed(() =>
-  buildHandoffSummary({
+// 仅在交接弹窗打开时计算摘要与文案，避免每分钟 now 刷新时白算 7 张表
+const handoffText = computed(() => {
+  if (!handoffOpen.value) return ''
+  const summary = buildHandoffSummary({
     baby: babyStore.activeBaby ?? undefined,
     now: props.now,
     feedings: feedings.value,
@@ -122,15 +123,13 @@ const handoffSummary = computed(() =>
     temperatures: temperatures.value,
     activeFeedingStart: activeFeedingStart.value,
     activeSleepStart: activeSleepStart.value,
-  }),
-)
-const handoffText = computed(() =>
-  formatHandoffText(
-    handoffSummary.value,
+  })
+  return formatHandoffText(
+    summary,
     (key, params) => t(key, params ?? {}),
     babyStore.activeBaby?.name ?? t('common.baby'),
-  ),
-)
+  )
+})
 
 /** 照护卡只展示喂养 / 睡眠 / 尿布，三者都为空时给出空态提示 */
 const hasCareRecords = computed(

@@ -268,7 +268,7 @@ export function checkReminders(ctx: ReminderContext): ReminderHit[] {
   if (cfg.feed.enabled && !isSnoozed('feed', now, babyId) && ctx.feedings.length) {
     const last = maxBy(ctx.feedings, (f) => f.startTime)!
     const since = now - last.startTime
-    const threshold = cfg.feed.intervalHours > 0 ? cfg.feed.intervalHours * MS_PER_HOUR : recommendedIntervalMs(ctx.baby ?? undefined)
+    const threshold = cfg.feed.intervalHours > 0 ? cfg.feed.intervalHours * MS_PER_HOUR : recommendedIntervalMs(ctx.baby ?? undefined, now)
     if (since > threshold && now - lastNotified('feed', babyId) > THROTTLE_MS) {
       markNotified('feed', now, babyId)
       hits.push({
@@ -374,8 +374,6 @@ export function checkReminders(ctx: ReminderContext): ReminderHit[] {
 
 /** 调度兜底间隔：无到期项或通知不可用时，最长睡这么久再重算一次 */
 const SCHEDULE_FALLBACK_MS = 6 * 60 * 60_000
-/** 间隔类阈值统一用小时换算（与 checkReminders 里的比较保持一致） */
-const HOUR_MS = 3_600_000
 
 /** 某类提醒的「稍后提醒」截止时间；未设置返回 0 */
 function snoozeUntil(type: ReminderType, babyId?: number | null): number {
@@ -410,9 +408,9 @@ export function nextReminderCheckAt(ctx: ReminderContext): number {
 
   // 喂奶：上次喂养 + 间隔（或月龄推荐），并叠加通知节流与稍后提醒
   if (cfg.feed.enabled && ctx.feedings.length) {
-    const last = ctx.feedings.reduce((a, b) => (b.startTime > a.startTime ? b : a))
+    const last = maxBy(ctx.feedings, (f) => f.startTime)!
     const threshold =
-      cfg.feed.intervalHours > 0 ? cfg.feed.intervalHours * HOUR_MS : recommendedIntervalMs(ctx.baby ?? undefined)
+      cfg.feed.intervalHours > 0 ? cfg.feed.intervalHours * MS_PER_HOUR : recommendedIntervalMs(ctx.baby ?? undefined, now)
     push(
       Math.max(
         last.startTime + threshold + 1,
@@ -424,6 +422,7 @@ export function nextReminderCheckAt(ctx: ReminderContext): number {
 
   // 睡眠：固定就寝时间与间隔提醒各算一个候选
   if (cfg.sleep.enabled) {
+    const sleepSnooze = snoozeUntil('sleep', babyId)
     if (cfg.sleep.time) {
       const [h, m] = cfg.sleep.time.split(':').map(Number)
       const target = new Date(now)
@@ -432,38 +431,36 @@ export function nextReminderCheckAt(ctx: ReminderContext): number {
       if (lastNotified('sleep', babyId) >= at) {
         // 今天的就寝提醒已发过，等明天
         target.setDate(target.getDate() + 1)
-        push(target.getTime())
+        push(Math.max(target.getTime(), sleepSnooze))
       } else if (now < at) {
-        push(at)
-      } else if (now - at <= HOUR_MS) {
-        push(now) // 仍在一小时窗口内，立即检查
+        push(Math.max(at, sleepSnooze))
+      } else if (now - at <= MS_PER_HOUR) {
+        // 仍在一小时窗口内；若用户点了「稍后提醒」，必须等到 snooze 结束再检查，避免 0ms 空转
+        push(Math.max(now, sleepSnooze))
       } else {
         target.setDate(target.getDate() + 1)
-        push(target.getTime())
+        push(Math.max(target.getTime(), sleepSnooze))
       }
     }
     if (cfg.sleep.intervalHours > 0 && ctx.sleeps.length) {
-      const last = ctx.sleeps.reduce((a, b) => (b.startTime > a.startTime ? b : a))
-      const intervalAt = last.startTime + cfg.sleep.intervalHours * HOUR_MS + 1
+      const last = maxBy(ctx.sleeps, (s) => s.startTime)!
+      const intervalAt = last.startTime + cfg.sleep.intervalHours * MS_PER_HOUR + 1
       push(
         Math.max(
           intervalAt,
           lastNotified('sleep', babyId) + THROTTLE_MS + 1,
-          snoozeUntil('sleep', babyId),
+          sleepSnooze,
         ),
       )
     }
-    // 睡眠被「稍后提醒」时，至少等到 snooze 结束再检查
-    const snoozed = snoozeUntil('sleep', babyId)
-    if (snoozed > now) push(snoozed)
   }
 
   // 用药：间隔更长，节流窗口也更长
   if (cfg.medication.enabled && ctx.medications.length) {
-    const last = ctx.medications.reduce((a, b) => (b.time > a.time ? b : a))
+    const last = maxBy(ctx.medications, (m) => m.time)!
     push(
       Math.max(
-        last.time + cfg.medication.intervalHours * HOUR_MS + 1,
+        last.time + cfg.medication.intervalHours * MS_PER_HOUR + 1,
         lastNotified('medication', babyId) + MED_THROTTLE_MS + 1,
         snoozeUntil('medication', babyId),
       ),
@@ -476,22 +473,22 @@ export function nextReminderCheckAt(ctx: ReminderContext): number {
     today.setHours(0, 0, 0, 0)
     const todayStart = today.getTime()
     const dueToday = ctx.vaccinations.some(
-      (v) => v.status === 'planned' && v.date >= todayStart && v.date < todayStart + 86_400_000,
+      (v) => v.status === 'planned' && v.date >= todayStart && v.date < todayStart + MS_PER_DAY,
     )
     const pending = lastNotified('vaccination', babyId) < todayStart
     push(
       dueToday && pending
         ? Math.max(now, snoozeUntil('vaccination', babyId))
-        : todayStart + 86_400_000 + 1,
+        : todayStart + MS_PER_DAY + 1,
     )
   }
 
   // 尿布：上次更换 + 间隔，并叠加节流与稍后提醒
   if (cfg.diaper.enabled && ctx.diapers.length) {
-    const last = ctx.diapers.reduce((a, b) => (b.time > a.time ? b : a))
+    const last = maxBy(ctx.diapers, (d) => d.time)!
     push(
       Math.max(
-        last.time + cfg.diaper.intervalHours * HOUR_MS + 1,
+        last.time + cfg.diaper.intervalHours * MS_PER_HOUR + 1,
         lastNotified('diaper', babyId) + THROTTLE_MS + 1,
         snoozeUntil('diaper', babyId),
       ),

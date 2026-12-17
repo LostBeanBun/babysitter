@@ -146,7 +146,10 @@ export function buildBabyCsvRows(data: BabyCsvData, babyName?: string): Row[] {
     const parts: string[] = []
     if (g.weight != null) parts.push(`${g.weight} kg`)
     if (g.height != null) parts.push(`${g.height} cm`)
-    if (g.headCircumference != null) parts.push(`${g.headCircumference} cm`)
+    if (g.headCircumference != null) {
+      // 仅填了头围而无身高时加标签前缀，防止导入时按位置误判为身高
+      parts.push(g.height != null ? `${g.headCircumference} cm` : `${bl('headCircumference')} ${g.headCircumference} cm`)
+    }
     rows.push(makeRow(nameCol, 'growth', [formatDate(g.date), '', '', '', '', parts.join(' · '), '', '', g.notes ?? '']))
   }
 

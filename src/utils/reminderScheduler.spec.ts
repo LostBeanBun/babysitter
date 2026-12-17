@@ -415,6 +415,18 @@ describe('nextReminderCheckAt - 精确调度', () => {
     expect(nextReminderCheckAt(ctx)).toBe(new Date(2026, 0, 2, 20, 0).getTime())
   })
 
+  it('睡眠固定时间窗口内稍后提醒时，必须等到 snooze 结束而非立即返回 now', () => {
+    const now = new Date(2026, 0, 1, 20, 15).getTime()
+    const cfg = structuredClone(DEFAULT_REMINDERS)
+    cfg.sleep.enabled = true
+    cfg.sleep.time = '20:00'
+    cfg.sleep.intervalHours = 0
+    saveReminders(cfg)
+    snoozeReminder('sleep', 15, now)
+    const ctx = makeContext({ now })
+    expect(nextReminderCheckAt(ctx)).toBe(now + 15 * 60_000)
+  })
+
   it('今天没有待接种疫苗时排到明天零点', () => {
     const now = new Date(2026, 0, 1, 12, 0).getTime()
     const cfg = structuredClone(DEFAULT_REMINDERS)

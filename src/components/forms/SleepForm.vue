@@ -50,7 +50,7 @@ const { startTime, endTime, isRecording, isEditing, durationText, submit } = use
     }
     return true
   },
-  finishRecording: (recordId, endTs) => sleepStore.update(recordId, { endTime: endTs }),
+  finishRecording: (recordId, endTs, f) => sleepStore.update(recordId, { endTime: endTs, notes: f.notes }),
   emit: {
     saved: () => emit('saved'),
     startRecord: () => emit('startRecord'),

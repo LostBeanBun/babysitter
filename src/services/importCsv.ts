@@ -8,7 +8,19 @@ import { serviceT as t } from '@/i18n/service'
 import type { Baby } from '@/types'
 import { parseDate, startOfDay } from '@/utils/format'
 import { AVATAR_COLORS } from '@/constants'
-import { HEADER_ALIASES, headerCell, toInternal } from './csvLabels'
+import { DIAPER_AMOUNT_KEYS, DIAPER_COLOR_KEYS, HEADER_ALIASES, headerCell, toInternal } from './csvLabels'
+
+function finiteFloat(raw: string | undefined): number | undefined {
+  if (!raw) return undefined
+  const n = parseFloat(raw)
+  return Number.isFinite(n) ? n : undefined
+}
+
+function finiteDurationMs(raw: string | undefined): number | undefined {
+  if (!raw) return undefined
+  const n = parseInt(raw, 10)
+  return Number.isFinite(n) && n > 0 ? n * 60000 : undefined
+}
 
 
 /** 解析 CSV 文本（支持 BOM、引号转义、字段内逗号/换行） */
@@ -93,8 +105,8 @@ function parseBabyInfoRow(obj: Record<string, string>): BabyInfoMeta | null {
     name,
     birthDate: /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr : undefined,
     gender: genderRaw === 'boy' || genderRaw === 'girl' ? genderRaw : undefined,
-    birthWeight: weightMatch ? parseFloat(weightMatch[1]) : undefined,
-    birthHeight: heightMatch ? parseFloat(heightMatch[1]) : undefined,
+    birthWeight: finiteFloat(weightMatch?.[1]),
+    birthHeight: finiteFloat(heightMatch?.[1]),
     avatar: headerCell(obj, 'avatar') || undefined,
     avatarColor: headerCell(obj, 'avatarColor') || undefined,
   }
@@ -173,23 +185,38 @@ function mapCsvRowToRecord(
           side: feedSide,
           startTime,
           endTime: endTime || undefined,
-          duration: duration ? parseInt(duration) * 60000 : undefined,
-          amount: value ? parseFloat(value) : undefined,
+          duration: finiteDurationMs(duration),
+          amount: finiteFloat(value),
           notes: notes || undefined,
         },
       }
     }
     case 'diapers': {
-      // value 格式：color · amount（导入时反查为内部键值）
-      const parts = value.split('·').map((p) => p.trim())
+      // value 格式：color · amount，或只含其中一项（如仅尿湿记录只填了「大量」）
+      // 按反查后的内部键值语义归类，避免单值「大量」被误写入 color
+      const parts = value.split('·').map((p) => p.trim()).filter(Boolean)
+      let color: string | undefined
+      let amount: string | undefined
+      for (const part of parts) {
+        const key = toInternal(part)
+        if (DIAPER_AMOUNT_KEYS.has(key) && amount === undefined) {
+          amount = key
+        } else if (DIAPER_COLOR_KEYS.has(key) && color === undefined) {
+          color = key
+        } else if (color === undefined) {
+          color = key
+        } else if (amount === undefined) {
+          amount = key
+        }
+      }
       return {
         kind,
         data: {
           ...base,
           type: toInternal(item),
           time: startTime,
-          color: parts[0] ? toInternal(parts[0]) : undefined,
-          amount: parts[1] ? toInternal(parts[1]) : undefined,
+          color,
+          amount,
           notes: notes || undefined,
         },
       }
@@ -202,8 +229,8 @@ function mapCsvRowToRecord(
           side: toInternal(item),
           startTime,
           endTime: endTime || undefined,
-          duration: duration ? parseInt(duration) * 60000 : undefined,
-          amount: value ? parseFloat(value) : undefined,
+          duration: finiteDurationMs(duration),
+          amount: finiteFloat(value),
           notes: notes || undefined,
         },
       }
@@ -213,7 +240,7 @@ function mapCsvRowToRecord(
       const durMin = duration ? parseInt(duration, 10) : 0
       let sleepEnd = endTime
       if (!sleepEnd || sleepEnd <= startTime) {
-        sleepEnd = durMin > 0 ? startTime + durMin * 60000 : startTime + 60 * 60000
+        sleepEnd = Number.isFinite(durMin) && durMin > 0 ? startTime + durMin * 60000 : startTime + 60 * 60000
       }
       return {
         kind,
@@ -223,22 +250,45 @@ function mapCsvRowToRecord(
           type: 'nap',
           startTime,
           endTime: sleepEnd,
+          duration: sleepEnd - startTime,
           notes: notes || undefined,
         },
       }
     }
     case 'growths': {
-      // value 格式："8.5 kg · 70.2 cm · 44 cm"（身高、头围按出现顺序）
+      // value 格式："8.5 kg · 70.2 cm · 44 cm" 或带标签的 "头围 44 cm" / "Head 44 cm"
       const weightMatch = value.match(/([\d.]+)\s*kg/)
-      const cmMatches = [...value.matchAll(/([\d.]+)\s*cm/g)]
+      let height: number | undefined
+      let headCircumference: number | undefined
+      const parts = value.split('·').map((p) => p.trim()).filter(Boolean)
+      const unlabeledCm: number[] = []
+      for (const part of parts) {
+        const hcLabeled = part.match(/^(?:头围|head|hc)\s*[:：]?\s*([\d.]+)\s*cm$/i)
+        if (hcLabeled) {
+          headCircumference = finiteFloat(hcLabeled[1])
+          continue
+        }
+        const hLabeled = part.match(/^(?:身高|身长|height|length)\s*[:：]?\s*([\d.]+)\s*cm$/i)
+        if (hLabeled) {
+          height = finiteFloat(hLabeled[1])
+          continue
+        }
+        const cmMatch = part.match(/^([\d.]+)\s*cm$/i)
+        if (cmMatch) {
+          const val = finiteFloat(cmMatch[1])
+          if (val !== undefined) unlabeledCm.push(val)
+        }
+      }
+      if (height === undefined && unlabeledCm.length > 0) height = unlabeledCm.shift()
+      if (headCircumference === undefined && unlabeledCm.length > 0) headCircumference = unlabeledCm.shift()
       return {
         kind,
         data: {
           ...base,
           date: startOfDay(startTime),
-          weight: weightMatch ? parseFloat(weightMatch[1]) : undefined,
-          height: cmMatches[0] ? parseFloat(cmMatches[0][1]) : undefined,
-          headCircumference: cmMatches[1] ? parseFloat(cmMatches[1][1]) : undefined,
+          weight: finiteFloat(weightMatch?.[1]),
+          height,
+          headCircumference,
           notes: notes || undefined,
         },
       }
@@ -288,7 +338,7 @@ function mapCsvRowToRecord(
           ...base,
           time: startTime,
           method: item ? toInternal(item) : undefined,
-          value: tempMatch ? parseFloat(tempMatch[1]) : 0,
+          value: finiteFloat(tempMatch?.[1]) ?? 0,
           notes: notes || undefined,
         },
       }

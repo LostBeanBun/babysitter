@@ -65,8 +65,8 @@ function onEditVaccination(v: Vaccination) {
   <div class="page dashboard">
     <PageHeader />
 
-    <!-- 首次使用引导 -->
-    <div v-if="!hasBaby" class="welcome">
+    <!-- 首次使用引导（等待 IndexedDB 载入完成后再判断，避免老用户首帧闪现引导页） -->
+    <div v-if="!babyStore.babiesLoading && !hasBaby" class="welcome">
       <div class="welcome-icon">👶</div>
       <h2 class="welcome-title">{{ t('dashboard.welcomeTitle') }}</h2>
       <p class="welcome-text">{{ t('dashboard.welcomeText1') }}<br />{{ t('dashboard.welcomeText2') }}</p>
@@ -76,7 +76,7 @@ function onEditVaccination(v: Vaccination) {
       </button>
     </div>
 
-    <template v-else>
+    <template v-else-if="hasBaby">
       <!-- 今日概览（提醒条） -->
       <TodayOverview :now="now" @edit="onEditVaccination" @add="openAdd" />
 
@@ -141,15 +141,6 @@ function onEditVaccination(v: Vaccination) {
 
 .welcome-btn + .welcome-btn {
   margin-left: var(--space-3);
-}
-
-.form-actions {
-  display: flex;
-  gap: 10px;
-}
-
-.form-actions .btn {
-  flex: 1;
 }
 
 /* 小屏下统计卡单列展示：双列时图标占位过大、数值与说明文字被挤压换行 */

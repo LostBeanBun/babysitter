@@ -1,7 +1,6 @@
 /** 通用工具函数 */
 import { serviceT } from '@/i18n/service'
-import { MS_PER_DAY, MS_PER_HOUR } from '@/constants'
-import { readDstEnabled } from '@/utils/dst'
+import { MS_PER_DAY } from '@/constants'
 
 /** 补零 */
 export function pad2(n: number): string {
@@ -37,11 +36,10 @@ export function startOfDay(ts: number): number {
  * 以 dayStart（当天 0 点）开始的自然日区间 [start, end)，end 为次日 0 点。
  *
  * 判断「某条记录是否属于这一天」时用区间比较，避免逐条调用 startOfDay：
- * 筛选十万级记录时能省掉等量的 Date 分配。启用冬夏令时适配时用 +25h 取次日零点，
- * 使 23h / 25h 切换日也能取到正确的次日零点；关闭时按固定 24h 计算。
+ * 筛选十万级记录时能省掉等量的 Date 分配。
  */
-export function dayRange(dayStart: number, dst: boolean = readDstEnabled()): [number, number] {
-  return [dayStart, dst ? startOfDay(dayStart + 25 * MS_PER_HOUR) : dayStart + MS_PER_DAY]
+export function dayRange(dayStart: number): [number, number] {
+  return [dayStart, dayStart + MS_PER_DAY]
 }
 
 /** 当月 1 日 0 点时间戳 */
@@ -62,8 +60,8 @@ export function endOfMonth(ts: number): number {
  * 「本月」按已过去的日子统计：月末尚未到来的日子既没有数据，也不该参与
  * 天数与日均的换算（否则月中查看时日均会被整月天数稀释成一半）。
  */
-export function monthToDateEnd(now: number, dst: boolean = readDstEnabled()): number {
-  return Math.min(endOfMonth(now), dayRange(startOfDay(now), dst)[1])
+export function monthToDateEnd(now: number): number {
+  return Math.min(endOfMonth(now), dayRange(startOfDay(now))[1])
 }
 
 /** 解析 "YYYY-MM-DD" 为当天 0 点时间戳（无效返回 undefined） */
@@ -132,7 +130,7 @@ export function formatPercentChange(change: number): string {
   return `${sign}${change.toFixed(1)}%`
 }
 
-/** 下载文件到本地 */
+/** 下载文件到本地（延迟回收 ObjectURL，避免 Safari/iOS 在触发下载前提前失效） */
 export function downloadBlob(content: Blob | string, filename: string, mime: string): void {
   const blob = typeof content === 'string' ? new Blob([content], { type: mime }) : content
   const url = URL.createObjectURL(blob)
@@ -142,7 +140,7 @@ export function downloadBlob(content: Blob | string, filename: string, mime: str
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)
-  URL.revokeObjectURL(url)
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 /** 时间戳 → datetime-local 输入框值（含秒） */

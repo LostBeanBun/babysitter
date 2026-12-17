@@ -31,6 +31,9 @@ const emit = defineEmits<{
   <div
     class="floating-ball"
     :class="{ dragging, leaving }"
+    role="button"
+    tabindex="0"
+    :aria-label="`${label} ${time}`"
     :style="{
       top: posY + 'px',
       left: posX + 'px',
@@ -43,6 +46,8 @@ const emit = defineEmits<{
     @touchcancel="emit('touchend', $event)"
     @mousedown="emit('mousedown', $event)"
     @click="emit('select')"
+    @keydown.enter.prevent="emit('select')"
+    @keydown.space.prevent="emit('select')"
   >
     <span class="fb-icon">{{ icon }}</span>
     <div class="fb-body">

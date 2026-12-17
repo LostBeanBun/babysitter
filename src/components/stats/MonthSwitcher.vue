@@ -51,8 +51,10 @@ const { t } = useI18n()
 }
 
 .month-nav {
-  width: 30px;
-  height: 30px;
+  position: relative;
+  width: 32px;
+  height: 32px;
+  min-height: 0; /* 避免全局 button min-height:44px 拉伸成椭圆，用 ::after 保证 44px 触控热区 */
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -63,6 +65,12 @@ const { t } = useI18n()
   font-size: var(--fs-lg);
   line-height: 1;
   cursor: pointer;
+}
+
+.month-nav::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 
 .month-nav:disabled {

@@ -904,6 +904,25 @@ describe('importAllCsv', () => {
     )
     expect(temps.map((x) => x.method)).toEqual(['forehead', 'forehead'])
   })
+
+  it('仅含尿量的纸尿裤与仅含头围的成长记录 CSV 往返不串位', async () => {
+    const t0 = new Date(2026, 0, 1, 8, 0).getTime()
+    const rows = buildBabyCsvRows({
+      ...emptyData(),
+      diapers: [{ babyId: 1, type: 'wet', amount: 'large', time: t0, createdAt: 0, updatedAt: 0 }],
+      growths: [{ babyId: 1, date: t0, headCircumference: 42.5, createdAt: 0, updatedAt: 0 }],
+      sleeps: [{ babyId: 1, type: 'nap', startTime: t0, endTime: t0 + 45 * 60_000, createdAt: 0, updatedAt: 0 }],
+    })
+    const csv = `${HEADER_12}\r\n${toCsv(rows)}`
+    const result = await importAllCsv(new File([csv], 'edge-roundtrip.csv', { type: 'text/csv' }))
+    expect(result).toMatchObject({ diapers: 1, growths: 1, sleeps: 1 })
+    const [diapers] = mockDb.diapers.bulkAdd.mock.calls[0] as [Array<Record<string, unknown>>]
+    expect(diapers[0]).toMatchObject({ type: 'wet', color: undefined, amount: 'large' })
+    const [growths] = mockDb.growths.bulkAdd.mock.calls[0] as [Array<Record<string, unknown>>]
+    expect(growths[0]).toMatchObject({ height: undefined, headCircumference: 42.5 })
+    const [sleeps] = mockDb.sleeps.bulkAdd.mock.calls[0] as [Array<Record<string, unknown>>]
+    expect(sleeps[0]).toMatchObject({ duration: 45 * 60_000 })
+  })
 })
 
 function emptyData(): BabyCsvData {

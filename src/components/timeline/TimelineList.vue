@@ -25,23 +25,28 @@ function entryKey(e: TimelineEntry): string {
   return e.kind + '-' + e.id
 }
 
-/** 按天分组 */
+/** 按天分组（按自然日零点建键，避免跨年同月同日碰撞） */
 const groupedEntries = computed(() => {
   if (!props.grouped) return null
-  const groups = new Map<string, TimelineEntry[]>()
+  const groups = new Map<string, { label: string; items: TimelineEntry[] }>()
   const localeTag = locale.value.startsWith('zh') ? 'zh-CN' : 'en-US'
-  // Intl 格式化单次约十几微秒，逐条调用在数千条记录上会占满主线程；
-  // 同一天的条目共用一次格式化结果（按自然日缓存，与逐条格式化的输出完全一致）。
-  const dayLabels = new Map<number, string>()
+  const currentYear = new Date().getFullYear()
   for (const e of props.entries) {
     const dayStart = startOfDay(e.time)
-    let day = dayLabels.get(dayStart)
-    if (day === undefined) {
-      day = new Date(e.time).toLocaleDateString(localeTag, { month: 'long', day: 'numeric', weekday: 'short' })
-      dayLabels.set(dayStart, day)
+    const key = String(dayStart)
+    let group = groups.get(key)
+    if (!group) {
+      const d = new Date(dayStart)
+      const label = d.toLocaleDateString(localeTag, {
+        ...(d.getFullYear() !== currentYear ? { year: 'numeric' } : {}),
+        month: 'long',
+        day: 'numeric',
+        weekday: 'short',
+      })
+      group = { label, items: [] }
+      groups.set(key, group)
     }
-    if (!groups.has(day)) groups.set(day, [])
-    groups.get(day)!.push(e)
+    group.items.push(e)
   }
   return Array.from(groups.entries())
 })
@@ -138,16 +143,16 @@ onUnmounted(() => {
 
     <template v-else>
       <div
-        v-for="[day, items] in groupedEntries!"
-        :key="day"
+        v-for="[dayKey, group] in groupedEntries!"
+        :key="dayKey"
         class="tl-group"
         data-tl-group="1"
-        :data-day="day"
+        :data-day="dayKey"
       >
-        <p class="tl-day">{{ day }}</p>
-        <template v-if="mountedGroups.has(day)">
+        <p class="tl-day">{{ group.label }}</p>
+        <template v-if="mountedGroups.has(dayKey)">
           <TimelineItem
-            v-for="e in items"
+            v-for="e in group.items"
             :key="entryKey(e)"
             :entry="e"
             timeline

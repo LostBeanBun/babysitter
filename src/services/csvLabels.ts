@@ -76,6 +76,17 @@ const LABELS_ZH: Record<string, string> = {
   ear: '耳温',
   forehead: '额温',
   rectal: '肛温',
+  // 里程碑类型
+  roll: '翻身',
+  sit: '独坐',
+  crawl: '爬行',
+  stand: '站立',
+  walk: '学步',
+  first_word: '开口说话',
+  tooth: '出牙',
+  wave: '招手/再见',
+  // 成长字段前缀（仅单独导出头围时避免与身高混淆）
+  headCircumference: '头围',
   // 宝宝信息行
   baby: '宝宝',
   boy: '男孩',
@@ -127,6 +138,17 @@ const LABELS_EN: Record<string, string> = {
   ear: 'Ear',
   forehead: 'Forehead',
   rectal: 'Rectal',
+  // 里程碑类型
+  roll: 'Roll over',
+  sit: 'Sit independently',
+  crawl: 'Crawl',
+  stand: 'Stand',
+  walk: 'First steps',
+  first_word: 'First word',
+  tooth: 'First tooth',
+  wave: 'Wave bye',
+  // 成长字段前缀（仅单独导出头围时避免与身高混淆）
+  headCircumference: 'Head',
   // 宝宝信息行
   baby: 'Baby',
   boy: 'Boy',
@@ -170,6 +192,10 @@ const LABEL_REV: Map<string, string> = (() => {
   for (const [label, key] of LEGACY_LABEL_ALIASES) if (!m.has(label)) m.set(label, key)
   return m
 })()
+
+/** 纸尿裤颜色 / 量的内部键值集合（用于导入时按值语义而非位置区分） */
+export const DIAPER_COLOR_KEYS = new Set(['yellow', 'brown', 'green', 'black', 'red', 'other'])
+export const DIAPER_AMOUNT_KEYS = new Set(['small', 'medium', 'large'])
 
 export function toInternal(label: string): string {
   return LABEL_REV.get(label) ?? label

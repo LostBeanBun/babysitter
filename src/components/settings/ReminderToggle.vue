@@ -18,10 +18,12 @@ const emit = defineEmits<{ toggle: [] }>()
       <p class="reminder-sub">{{ sub }}</p>
     </div>
     <button
+      type="button"
       class="switch"
       :class="{ on: enabled }"
       role="switch"
       :aria-checked="enabled"
+      :aria-label="title"
       @click="emit('toggle')"
     >
       <span class="switch-knob"></span>
@@ -67,6 +69,12 @@ const emit = defineEmits<{ toggle: [] }>()
   flex-shrink: 0;
   cursor: pointer;
   padding: 0;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
 }
 
 .switch.on {

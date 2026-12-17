@@ -81,8 +81,8 @@ export function useRecordStore<K extends RecordTableName>(opts: RecordStoreOptio
       if (cur) {
         const curRec = cur as { startTime?: number; endTime?: number }
         const patchRec = patch as { startTime?: number; endTime?: number }
-        const startTime = patchRec.startTime ?? curRec.startTime
-        const endTime = patchRec.endTime ?? curRec.endTime
+        const startTime = 'startTime' in patch ? patchRec.startTime : curRec.startTime
+        const endTime = 'endTime' in patch ? patchRec.endTime : curRec.endTime
         ;(next as { duration?: number }).duration = calcDuration(startTime, endTime)
       }
     }

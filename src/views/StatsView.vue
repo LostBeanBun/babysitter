@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '@/components/common/PageHeader.vue'
 import CompareCard from '@/components/stats/CompareCard.vue'
 import SummaryCard from '@/components/stats/SummaryCard.vue'
-import TrendCard from '@/components/stats/TrendCard.vue'
 import MonthlyCard from '@/components/stats/MonthlyCard.vue'
+
+// 趋势页依赖 ECharts（大块依赖），按需懒加载避免首屏汇总页提前解析图表库
+const TrendCard = defineAsyncComponent(() => import('@/components/stats/TrendCard.vue'))
 import { useBabyStore } from '@/stores/baby'
 import { useFeedingStore } from '@/stores/feeding'
 import { useDiaperStore } from '@/stores/diaper'
@@ -29,7 +31,6 @@ import {
 } from '@/services/stats'
 import { dayRange, startOfDay } from '@/utils/format'
 import { useNow } from '@/composables/useNow'
-import { dstEnabled } from '@/composables/useDst'
 
 const babyStore = useBabyStore()
 const feedingStore = useFeedingStore()
@@ -70,28 +71,26 @@ const allDataStart = computed<number | null>(() => {
 })
 
 const rangeStart = computed(() => {
-  if (rangeKey.value === 'all') return allDataStart.value ?? shiftDays(startOfDay(now.value), -30, dstEnabled.value)
-  return range.value.getRange(now.value, dstEnabled.value)[0]
+  if (rangeKey.value === 'all') return allDataStart.value ?? shiftDays(startOfDay(now.value), -30)
+  return range.value.getRange(now.value)[0]
 })
 const rangeEnd = computed(() => {
-  if (rangeKey.value === 'all') return dayRange(startOfDay(now.value), dstEnabled.value)[1]
-  return range.value.getRange(now.value, dstEnabled.value)[1]
+  if (rangeKey.value === 'all') return dayRange(startOfDay(now.value))[1]
+  return range.value.getRange(now.value)[1]
 })
 
-// 每日序列（趋势图数据）
+// 每日序列（趋势图数据；月报 tab 使用自然月独立统计，跳过无谓计算）
 const days = computed<DayAggregate[]>(() =>
-  buildDailySeries(datasets.value, rangeStart.value, rangeEnd.value, now.value, dstEnabled.value),
+  activeView.value === 'monthly'
+    ? []
+    : buildDailySeries(datasets.value, rangeStart.value, rangeEnd.value, now.value),
 )
 
 // 当前区间 vs 上一等长区间（对比）
-const previousStart = computed(() =>
-  dstEnabled.value && days.value.length > 0
-    ? shiftDays(rangeStart.value, -days.value.length, true)
-    : rangeStart.value - (rangeEnd.value - rangeStart.value),
-)
+const previousStart = computed(() => rangeStart.value - (rangeEnd.value - rangeStart.value))
 const currentAgg = computed(() => sumDays(days.value))
 const previousAgg = computed(() =>
-  aggregateRange(datasets.value, previousStart.value, rangeStart.value, now.value, dstEnabled.value),
+  aggregateRange(datasets.value, previousStart.value, rangeStart.value, now.value),
 )
 const comparisons = computed<ComparisonResult[]>(() => compareRanges(currentAgg.value, previousAgg.value))
 
@@ -101,7 +100,7 @@ const rangeLabel = computed(() => t(range.value.label))
 const monthOffset = ref(0)
 
 // —— 成长曲线（已抽取至 GrowthCurveCharts 组件）——
-const activeBaby = computed(() => babyStore.babies.find((b) => b.id === babyStore.activeBabyId))
+const activeBaby = computed(() => babyStore.activeBaby ?? undefined)
 
 </script>
 

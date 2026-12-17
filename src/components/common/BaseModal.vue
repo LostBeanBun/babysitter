@@ -4,6 +4,8 @@
 // 叠加弹窗中先关闭的那个提前恢复滚动，导致仍在显示的弹窗背后可以滚动
 let scrollLockCount = 0
 let prevBodyOverflow = ''
+// 叠加弹窗栈：Escape 只关闭最顶层弹窗，避免子弹窗（如疫苗计划弹窗）把父表单一并关闭
+const modalStack: symbol[] = []
 </script>
 
 <script setup lang="ts">
@@ -42,8 +44,12 @@ function unlockBodyScroll() {
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+const modalToken = Symbol('BaseModal')
+let focusRaf: number | null = null
+
 /** Escape 关闭 + Tab 焦点陷阱（焦点限制在弹窗面板内循环） */
 function onKeydown(e: KeyboardEvent) {
+  if (modalStack[modalStack.length - 1] !== modalToken) return
   if (e.key === 'Escape') {
     emit('close')
     return
@@ -74,15 +80,33 @@ function onKeydown(e: KeyboardEvent) {
 // 打开时记录触发元素，关闭后归还焦点
 let restoreFocusTo: HTMLElement | null = null
 
+function pushStack() {
+  if (!modalStack.includes(modalToken)) modalStack.push(modalToken)
+}
+
+function popStack() {
+  const idx = modalStack.lastIndexOf(modalToken)
+  if (idx >= 0) modalStack.splice(idx, 1)
+}
+
 watch(
   () => props.show,
   (v) => {
+    if (focusRaf != null) {
+      cancelAnimationFrame(focusRaf)
+      focusRaf = null
+    }
     if (v) {
       restoreFocusTo = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      pushStack()
       lockBodyScroll()
       document.addEventListener('keydown', onKeydown)
-      requestAnimationFrame(() => panelRef.value?.focus())
+      focusRaf = requestAnimationFrame(() => {
+        focusRaf = null
+        panelRef.value?.focus()
+      })
     } else {
+      popStack()
       unlockBodyScroll()
       document.removeEventListener('keydown', onKeydown)
       restoreFocusTo?.focus()
@@ -93,6 +117,8 @@ watch(
 )
 
 onUnmounted(() => {
+  if (focusRaf != null) cancelAnimationFrame(focusRaf)
+  popStack()
   document.removeEventListener('keydown', onKeydown)
   unlockBodyScroll()
 })

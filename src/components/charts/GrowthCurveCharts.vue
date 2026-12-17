@@ -32,11 +32,23 @@ const { axisColor, axisLineColor, splitLineColor, whoColors } = useChartTheme()
 const growthInfoOpen = ref(false)
 
 const whoPoints = computed(() => whoData(props.gender))
-/** 按日合并：同一天多次测量取当天最后一条，曲线图以「日」为单位展示 */
+/** 按日合并：同一天分别录入体重/身高/头围时合并各已填字段，相同字段取最新更新的一条 */
 const growthRecords = computed(() => {
   const byDay = new Map<number, GrowthRecord>()
-  const sorted = [...props.records].sort((a, b) => a.date - b.date)
-  sorted.forEach((g) => byDay.set(startOfDay(g.date), g))
+  const sorted = [...props.records].sort(
+    (a, b) => a.date - b.date || (a.updatedAt ?? 0) - (b.updatedAt ?? 0),
+  )
+  for (const g of sorted) {
+    const day = startOfDay(g.date)
+    const prev = byDay.get(day)
+    byDay.set(day, {
+      ...(prev ?? g),
+      ...g,
+      weight: g.weight ?? prev?.weight,
+      height: g.height ?? prev?.height,
+      headCircumference: g.headCircumference ?? prev?.headCircumference,
+    })
+  }
   return [...byDay.values()].sort((a, b) => a.date - b.date)
 })
 /** 有出生日期才能换算月龄/绘制参考线 */

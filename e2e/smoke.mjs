@@ -5,7 +5,7 @@
  * 覆盖 AGENTS.md「回归核查」要求的固定清单：
  *   今日照护卡布局（标题在图标下方、水平居中、不裁切）· 提醒横幅点击直达弹窗
  *   提醒配置按宝宝隔离（旧版配置迁移、作用域提示、只写当前宝宝的键）· 首页「值得留意」异常卡
- *   今日 / 记录 / 统计 / 设置 四页浅色 + 深色巡检 · 统计三 tab 切换 · 图表与儿保报告 PNG 导出
+ *   今日 / 记录 / 统计 / 设置 四页浅色 + 深色巡检 · 统计三 tab 切换与图表
  *   prefers-reduced-motion: reduce 下布局与静态兜底 · 全程无 console / pageerror
  *
  * 用法（先起 dev server）：
@@ -723,49 +723,6 @@ async function main() {
   await page.waitForTimeout(600)
   await page.screenshot({ path: join(OUT_DIR, 'light-stats-30d.png'), fullPage: true })
 
-  // 儿保报告 PNG 导出（1.12.2 回归点）：按钮在「总览」tab，下载真实 PNG
-  const reportBtn = page.getByRole('button', { name: /导出儿保报告图片/ })
-  check('统计页有儿保报告导出按钮', (await reportBtn.count()) === 1)
-  const [reportDownload] = await Promise.all([
-    page.waitForEvent('download', { timeout: 30000 }),
-    reportBtn.first().click(),
-  ])
-  const reportName = reportDownload.suggestedFilename()
-  check(
-    '报告文件名为 babysitter-report-日期.png',
-    /^babysitter-report-\d{4}-\d{2}-\d{2}\.png$/.test(reportName),
-    reportName,
-  )
-  const reportBuf = readFileSync(await reportDownload.path())
-  // 留一份到 artifacts，便于人工核查排版
-  await reportDownload.saveAs(join(OUT_DIR, 'report.png'))
-  const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-  const isPng = reportBuf.subarray(0, 8).equals(pngMagic)
-  // IHDR 宽高：720px 布局 × 2 倍缩放 = 1440 宽
-  const reportWidth = isPng ? reportBuf.readUInt32BE(16) : 0
-  const reportHeight = isPng ? reportBuf.readUInt32BE(20) : 0
-  check(
-    '报告 PNG 内容有效（签名 + 尺寸）',
-    isPng && reportWidth === 1440 && reportHeight > 720,
-    isPng ? `${reportWidth}×${reportHeight} · ${Math.round(reportBuf.length / 1024)} KB` : '非 PNG',
-  )
-  // 分享按钮按 Web Share 能力渲染（Chromium 桌面也支持 canShare，因此不能写死「不渲染」）
-  const shareBtn = page.getByRole('button', { name: /分享儿保报告图片/ })
-  const shareCapable = await page.evaluate(() => {
-    try {
-      if (typeof navigator.canShare !== 'function') return false
-      return navigator.canShare({ files: [new File([new Blob()], 'r.png', { type: 'image/png' })] })
-    } catch {
-      return false
-    }
-  })
-  const shareBtnCount = await shareBtn.count()
-  check(
-    '分享按钮按 Web Share 能力渲染',
-    shareBtnCount === (shareCapable ? 1 : 0),
-    `canShare=${shareCapable} · 按钮 ${shareBtnCount}`,
-  )
-
   // 月报成长速度（1.15.0 回归点）：两次成长记录 → g/周 + WHO 百分位
   await page.evaluate(
     async ({ latest, earlier }) => {
@@ -1114,42 +1071,6 @@ async function main() {
       afterToggle.scoped?.feed?.enabled === false &&
       afterToggle.legacy?.feed?.enabled === true,
     `reminders.1 ${beforeToggle.scoped?.feed?.enabled} → ${afterToggle.scoped?.feed?.enabled} · 旧全局键 ${afterToggle.legacy?.feed?.enabled}`,
-  )
-
-  // 冬夏令时适配开关（1.16.47 回归点）：默认关闭，切换写入 localStorage，刷新后开关与口径一致
-  const dstRow = page.locator('[class*="reminder-row"]').filter({ hasText: '冬夏令时适配' }).first()
-  const dstSwitch = dstRow.locator('[role="switch"]').first()
-  const dstRead = () => page.evaluate(() => localStorage.getItem('babysitter.dstEnabled'))
-  check(
-    '设置页有「冬夏令时适配」开关',
-    (await dstSwitch.count()) === 1 && (await dstRow.innerText()).includes('冬夏令时适配'),
-    (await dstRow.innerText()).replace(/\n+/g, ' | '),
-  )
-  const dstAria = await dstSwitch.getAttribute('aria-checked')
-  check(
-    '冬夏令时适配默认关闭',
-    dstAria === 'false' && (await dstRead()) !== 'true',
-    `aria=${dstAria} · storage=${await dstRead()}`,
-  )
-  await dstSwitch.click()
-  await page.waitForTimeout(300)
-  check('开启冬夏令时适配写入 localStorage', (await dstRead()) === 'true', String(await dstRead()))
-  await page.reload({ waitUntil: 'networkidle' })
-  await settle(page)
-  const dstRowAfter = page.locator('[class*="reminder-row"]').filter({ hasText: '冬夏令时适配' }).first()
-  const dstSwitchAfter = dstRowAfter.locator('[role="switch"]').first()
-  const dstAriaAfter = await dstSwitchAfter.getAttribute('aria-checked')
-  check(
-    '刷新后冬夏令时适配保持开启',
-    dstAriaAfter === 'true',
-    `aria=${dstAriaAfter} · storage=${await dstRead()}`,
-  )
-  await dstSwitchAfter.click()
-  await page.waitForTimeout(300)
-  check(
-    '关闭冬夏令时适配恢复默认口径',
-    (await dstSwitchAfter.getAttribute('aria-checked')) === 'false' && (await dstRead()) === 'false',
-    `aria=${await dstSwitchAfter.getAttribute('aria-checked')} · storage=${await dstRead()}`,
   )
 
   // 通知权限状态行（1.14.1 回归点）：按 Notification.permission 展示，拒绝时给出可操作提示

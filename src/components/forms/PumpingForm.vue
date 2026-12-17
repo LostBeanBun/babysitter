@@ -85,7 +85,8 @@ const { startTime, endTime, isRecording, isEditing, durationText, submit } = use
     }
     return true
   },
-  finishRecording: (recordId, endTs, f) => pumpingStore.update(recordId, { endTime: endTs, amount: f.amount }),
+  finishRecording: (recordId, endTs, f) =>
+    pumpingStore.update(recordId, { endTime: endTs, amount: f.amount, notes: f.notes }),
   emit: {
     saved: () => emit('saved'),
     startRecord: () => emit('startRecord'),

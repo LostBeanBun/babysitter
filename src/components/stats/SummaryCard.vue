@@ -1,16 +1,14 @@
 <script setup lang="ts">
 /**
- * 统计页「总览」卡片：区间小结、指标汇总与儿保报告导出 / 分享。
+ * 统计页「总览」卡片：区间小结与指标汇总。
  */
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CountUp from '@/components/common/CountUp.vue'
-import ReportActions from '@/components/stats/ReportActions.vue'
 import { useGrowthStore } from '@/stores/growth'
 import { buildRangeInsight, type InsightItem } from '@/services/insights'
 import type { RangeAggregate, RecordDatasets } from '@/services/stats'
 import { formatDuration, formatAmount } from '@/utils/format'
-import { dstEnabled } from '@/composables/useDst'
 
 const props = defineProps<{
   datasets: RecordDatasets
@@ -102,7 +100,7 @@ const summaryItems = computed(() => {
 const insight = computed(() =>
   props.rangeKey === 'all'
     ? null
-    : buildRangeInsight(props.datasets, props.rangeStart, props.rangeEnd, props.now, dstEnabled.value),
+    : buildRangeInsight(props.datasets, props.rangeStart, props.rangeEnd, props.now),
 )
 
 function insightText(item: InsightItem): string {
@@ -134,13 +132,6 @@ function insightText(item: InsightItem): string {
         <p class="summary-sub">{{ s.sub }}</p>
       </div>
     </div>
-    <ReportActions
-      :aggregate="aggregate"
-      :range-label="rangeLabel"
-      :range-start="rangeStart"
-      :range-end="rangeEnd"
-      :now="now"
-    />
   </div>
 </template>
 

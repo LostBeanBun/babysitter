@@ -1,8 +1,9 @@
-import { ref, watch } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { showToast } from './useToast'
 import { useDeleteUndo } from './useDeleteUndo'
 import { useSleepModal } from './useSleepModal'
+import { useActiveTimer, type TimerKind } from './useActiveTimer'
 import { useFeedingStore } from '@/stores/feeding'
 import { useDiaperStore } from '@/stores/diaper'
 import { usePumpingStore } from '@/stores/pumping'
@@ -25,6 +26,7 @@ export function useRecordModal() {
   const { t } = useI18n()
   const { scheduleDelete } = useDeleteUndo()
   const { sleepModalOpen } = useSleepModal()
+  const activeTimer = useActiveTimer()
 
   const feedingStore = useFeedingStore()
   const diaperStore = useDiaperStore()
@@ -82,8 +84,11 @@ export function useRecordModal() {
     confirmDelete.value = entry
   }
 
-  function removeEntry(e: TimelineEntry): Promise<void> {
-    return removers[e.kind](e.id)
+  async function removeEntry(e: TimelineEntry): Promise<void> {
+    await removers[e.kind](e.id)
+    if (e.kind === 'feeding' || e.kind === 'sleep' || e.kind === 'pumping') {
+      activeTimer.removeByRecord(e.kind as TimerKind, e.id)
+    }
   }
 
   /** 确认删除：进入撤销窗口，3 秒后执行真实删除 */
@@ -94,9 +99,12 @@ export function useRecordModal() {
     confirmDelete.value = null
   }
 
-  // 表单弹窗打开时隐藏悬浮球
+  // 表单弹窗打开时隐藏悬浮球；组件卸载时恢复状态防永久隐藏
   watch(modalState, (ms) => {
     sleepModalOpen.value = ms !== null
+  })
+  onUnmounted(() => {
+    sleepModalOpen.value = false
   })
 
   return {

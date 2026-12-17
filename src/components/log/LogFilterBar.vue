@@ -49,7 +49,10 @@ function onFilterChange(event: Event) {
 function onDateChange(event: Event) {
   const value = (event.target as HTMLInputElement).value
   customDate.value = value
-  if (!value) return
+  if (!value) {
+    emit('update:dateFilter', null)
+    return
+  }
   const ts = new Date(`${value}T00:00:00`).getTime()
   if (!isNaN(ts)) emit('update:dateFilter', ts)
 }

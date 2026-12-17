@@ -17,6 +17,8 @@ import { useSleepStore } from '@/stores/sleep'
 
 /** 单次最长休眠：兜底防止时钟漂移 / 跨标签页改动导致错过检查 */
 const MAX_SLEEP = 6 * 60 * 60_000
+/** 单次最短休眠：任何边界条件下都不触发 0ms 忙等空转 */
+const MIN_SLEEP = 1000
 /** 通知权限不可用时的重试间隔（用户可能稍后在设置页授权） */
 const NO_PERMISSION_RETRY = 5 * 60_000
 /** 同一 tag 的通知冷却时间：避免重复弹出同一条提醒（与「稍后 15 分钟」对齐） */
@@ -53,7 +55,7 @@ export function useReminderLoop() {
   function currentContext() {
     return {
       now: Date.now(),
-      baby: babyStore.babies.find((b) => b.id === babyStore.activeBabyId) ?? null,
+      baby: babyStore.activeBaby ?? null,
       feedings: feedingStore.feedings,
       medications: medicationStore.medications,
       vaccinations: vaccinationStore.vaccinations,
@@ -87,7 +89,7 @@ export function useReminderLoop() {
     if (!ready.value) return
     const now = Date.now()
     const next = canNotify() ? nextReminderCheckAt(currentContext()) : now + NO_PERMISSION_RETRY
-    timer = window.setTimeout(run, Math.max(0, Math.min(next - now, MAX_SLEEP)))
+    timer = window.setTimeout(run, Math.max(MIN_SLEEP, Math.min(next - now, MAX_SLEEP)))
   }
 
   function run() {

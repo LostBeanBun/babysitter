@@ -22,6 +22,7 @@ import {
 } from '@/services/backup'
 import { formatBytes, formatDate } from '@/utils/format'
 import { useBabyStore } from '@/stores/baby'
+import { useActiveTimer } from '@/composables/useActiveTimer'
 import { showToast } from '@/composables/useToast'
 import ConfirmModal from '@/components/settings/ConfirmModal.vue'
 import ReminderToggle from '@/components/settings/ReminderToggle.vue'
@@ -31,6 +32,7 @@ const props = defineProps<{ activeBaby: Baby | null }>()
 
 const { t } = useI18n()
 const babyStore = useBabyStore()
+const activeTimer = useActiveTimer()
 
 /** 记录计数清零值（清空数据后复位） */
 const EMPTY_COUNTS = {
@@ -178,6 +180,7 @@ async function confirmJsonImport() {
   jsonBusy.value = true
   try {
     const result = await importJsonBackup(pending.file)
+    activeTimer.reset()
     lastBackupAt.value = getLastBackupAt()
     recordCounts.value = await countAllRecords()
     await refreshStorageStatus()
@@ -238,6 +241,7 @@ async function confirmClearAll() {
   clearBusy.value = true
   try {
     await clearAllData()
+    activeTimer.reset()
     // 同步重置内存中的当前宝宝，避免残留旧 id 在后续导入时"巧合命中"
     babyStore.activeBabyId = null
     localStorage.removeItem('babysitter.activeBabyId')

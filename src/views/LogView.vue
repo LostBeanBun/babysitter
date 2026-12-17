@@ -22,7 +22,6 @@ import { useRecordModal } from '@/composables/useRecordModal'
 import { useDeleteUndo } from '@/composables/useDeleteUndo'
 import { KIND_META, RECORD_KINDS } from '@/constants'
 import { dayRange } from '@/utils/format'
-import { dstEnabled } from '@/composables/useDst'
 import type { RecordKind } from '@/types'
 import type { TimelineEntry } from '@/services/timeline'
 
@@ -64,7 +63,7 @@ const dateFilter = ref<number | null>(null)
 const query = ref('')
 const searchActive = computed(() => query.value.trim().length > 0)
 /** 选中日的 [0 点, 次日 0 点) 区间：整表筛选只做区间比较，不再逐条 startOfDay */
-const dateRange = computed(() => (dateFilter.value ? dayRange(dateFilter.value, dstEnabled.value) : null))
+const dateRange = computed(() => (dateFilter.value ? dayRange(dateFilter.value) : null))
 
 /** 删除撤销：过滤待删除记录 */
 const { isPending } = useDeleteUndo()
@@ -154,13 +153,11 @@ const entries = computed(() =>
   ),
 )
 
-// 悬浮球导航过来时自动打开对应表单
-let lastTimerKind = ''
+// 悬浮球导航过来时自动打开对应表单（允许同一种类重复点击触发）
 watch(
   () => route.query.timer,
   (timerKind) => {
-    if (timerKind && typeof timerKind === 'string' && timerKind !== lastTimerKind) {
-      lastTimerKind = timerKind
+    if (typeof timerKind === 'string' && RECORD_KINDS.includes(timerKind as RecordKind)) {
       openAdd(timerKind as RecordKind)
       router.replace({ path: '/log' })
     }

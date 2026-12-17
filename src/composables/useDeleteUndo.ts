@@ -43,9 +43,12 @@ export function useDeleteUndo() {
     if (pending.value.has(k)) return
     pending.value.add(k)
     const timer = window.setTimeout(async () => {
-      pending.value.delete(k)
       timers.delete(k)
-      await doDelete()
+      try {
+        await doDelete()
+      } finally {
+        pending.value.delete(k)
+      }
     }, 3000)
     timers.set(k, timer)
     showToast(message, {

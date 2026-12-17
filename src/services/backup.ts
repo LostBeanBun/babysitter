@@ -9,7 +9,7 @@
  */
 import { db, DB_VERSION } from '@/db'
 import { RECORD_TABLES } from '@/db/tables'
-import { formatDate } from '@/utils/format'
+import { downloadBlob, formatDate } from '@/utils/format'
 import type { Baby, ExportFile } from '@/types'
 
 const LAST_BACKUP_KEY = 'babysitter.lastBackupAt'
@@ -148,23 +148,11 @@ export async function buildBackup(now = Date.now()): Promise<ExportFile> {
   }
 }
 
-function downloadJson(text: string, filename: string): void {
-  const blob = new Blob([text], { type: 'application/json;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 /** 导出 JSON 全量备份并记录备份时间 */
 export async function exportJsonBackup(now = Date.now()): Promise<void> {
   const data = await buildBackup(now)
   const filename = `babysitter-backup-${formatDate(now)}.json`
-  downloadJson(JSON.stringify(data, null, 2), filename)
+  downloadBlob(JSON.stringify(data, null, 2), filename, 'application/json;charset=utf-8')
   markBackedUp(now)
 }
 
@@ -255,6 +243,7 @@ export async function importJsonBackup(file: File, now = Date.now()): Promise<Im
   const tables = RECORD_TABLES.map((r) => db[r.name])
   const babyIds = new Set(data.babies.map((b) => b.id).filter((id): id is number => typeof id === 'number'))
 
+  const insertedCounts: Record<string, number> = {}
   await db.transaction('rw', [db.babies, ...tables], async () => {
     await Promise.all([db.babies.clear(), ...tables.map((tb) => tb.clear())])
     if (data.babies.length) await db.babies.bulkAdd(data.babies)
@@ -263,6 +252,7 @@ export async function importJsonBackup(file: File, now = Date.now()): Promise<Im
         const babyId = (row as { babyId?: number }).babyId
         return babyId == null || babyIds.size === 0 || babyIds.has(babyId)
       })
+      insertedCounts[r.name] = rows.length
       if (rows.length) await (db[r.name] as { bulkAdd: (items: unknown[]) => Promise<unknown> }).bulkAdd(rows)
     }
   })
@@ -271,7 +261,7 @@ export async function importJsonBackup(file: File, now = Date.now()): Promise<Im
 
   return {
     babies: data.babies.length,
-    ...Object.fromEntries(RECORD_TABLES.map((r) => [r.name, (data[r.name] ?? []).length])),
+    ...insertedCounts,
   } as ImportJsonResult
 }
 
